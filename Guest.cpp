@@ -1,20 +1,20 @@
 ﻿#include "Guest.hpp"
+
+#include "DomainExceptions.hpp"
+
+#include <stdexcept>
 #include <iostream>
 
 // Начальная ёмкость динамического массива.
 const int INITIAL_CAPACITY = 5;
 
-// Вспомогательный приватный метод
-bool Guest::validateData(const std::string& name, const std::string& passport) const {
-    if (name.empty()) {
-        std::cout << " !!! Имя гостя не может быть пустым!" << std::endl;
-        return false;
+// Проверка правил предметной области для данных гостя
+void Guest::ValidateData(const std::string& name, const std::string& passport)
+{
+    if (name.empty() || passport.empty())
+    {
+        throw InvalidGuestData{ name, passport };
     }
-    if (passport.empty()) {
-        std::cout << " !!! Номер паспорта не может быть пустым!" << std::endl;
-        return false;
-    }
-    return true;
 }
 
 // Конструктор по умолчанию
@@ -28,84 +28,95 @@ Guest::Guest()
 
 // Конструктор с параметрами
 Guest::Guest(const std::string& name, const std::string& passport)
-    : m_name(name),
-    m_passport(passport),
-    m_requestedServices(std::make_unique<std::string[]>(INITIAL_CAPACITY)),
-    m_servicesCount(0),
-    m_servicesCapacity(INITIAL_CAPACITY) {
-
-    // Проверка правила предметной области
-    if (!validateData(name, passport)) {
-        std::cout << " !!! Гость создан с некорректными данными.  "
-            << "Установлены значения по умолчанию. " << std::endl;
-        m_name = "Неизвестный";
-        m_passport = "0000 000000";
-    }
+    : m_name{ name }
+    , m_passport{ passport }
+    , m_requestedServices{ std::make_unique<std::string[]>(INITIAL_CAPACITY) }
+    , m_servicesCount{ 0 }
+    , m_servicesCapacity{ INITIAL_CAPACITY }
+{
+    // Если данные неверны - исключение, объект не создаётся
+    ValidateData(name, passport);
 }
 
-// Увеличение ёмкости массива
-void Guest::resizeArray() {
-    int newCapacity = m_servicesCapacity * 2;
+// Увеличение ёмкости массива в 2 раза
+void Guest::ResizeArray()
+{
+    const int newCapacity = m_servicesCapacity * 2;
     auto newArray = std::make_unique<std::string[]>(newCapacity);
 
-    for (int i = 0; i < m_servicesCount; ++i) {
-        newArray[i] = m_requestedServices[i];
+    for (int i = 0; i < m_servicesCount; ++i)
+    {
+        newArray[i] = std::move(m_requestedServices[i]);
     }
 
+    // Старый массив заменяется только в конце: если выделение памяти бросит исключение,
+    // список услуг гостя останется прежним
     m_requestedServices = std::move(newArray);
     m_servicesCapacity = newCapacity;
 
     std::cout << " Массив услуг расширен до " << m_servicesCapacity << " элементов." << std::endl;
 }
 
-// Копирующий конструктор
+// Копирующий конструктор: глубокая копия массива услуг
 Guest::Guest(const Guest& other)
-    : m_name(other.m_name),
-    m_passport(other.m_passport),
-    m_servicesCount(other.m_servicesCount),
-    m_servicesCapacity(other.m_servicesCapacity),
-
-    m_requestedServices(std::make_unique<std::string[]>(m_servicesCapacity))
+    : m_name{ other.m_name }
+    , m_passport{ other.m_passport }
+    , m_requestedServices{ std::make_unique<std::string[]>(other.m_servicesCapacity) }
+    , m_servicesCount{ other.m_servicesCount }
+    , m_servicesCapacity{ other.m_servicesCapacity }
 {
-    for (int i = 0; i < m_servicesCount; ++i) {
+    for (int i = 0; i < m_servicesCount; ++i)
+    {
         m_requestedServices[i] = other.m_requestedServices[i];
     }
 }
 
-// Оператор присваивания a = b значения справа в левую переменную
-// Если не писать поверхностный оператор поэлементно скопирует все поля. 
-Guest& Guest::operator=(const Guest& other) {
-    if (this == &other) {
+// Оператор присваивания a = b: значения справа копируются в левую переменную.
+// Без собственного оператора unique_ptr не скопировался бы, а поверхностное копирование
+// двух владельцев одного массива привело бы к ошибке.
+Guest& Guest::operator=(const Guest& other)
+{
+    if (this == &other)
+    {
         return *this;
+    }
+
+    // Копия готовится ДО изменения this: если копирование бросит исключение,
+    // гость останется прежним (строгая гарантия)
+    auto newArray = std::make_unique<std::string[]>(other.m_servicesCapacity);
+    for (int i = 0; i < other.m_servicesCount; ++i)
+    {
+        newArray[i] = other.m_requestedServices[i];
     }
 
     m_name = other.m_name;
     m_passport = other.m_passport;
+    m_requestedServices = std::move(newArray);
     m_servicesCount = other.m_servicesCount;
     m_servicesCapacity = other.m_servicesCapacity;
-    m_requestedServices = std::make_unique<std::string[]>(m_servicesCapacity);
-
-    for (int i = 0; i < m_servicesCount; ++i) {
-        m_requestedServices[i] = other.m_requestedServices[i];
-    }
 
     return *this;
 }
 
-// Содержательный метод 1: вывод информации
-void Guest::printInfo() const {
+// Печать информации о госте
+void Guest::PrintInfo() const
+{
     std::cout << "=== Информация о госте === " << std::endl;
     std::cout << "  ФИО:      " << m_name << std::endl;
     std::cout << "  Паспорт:  " << m_passport << std::endl;
 
-    if (m_servicesCount == 0) {
+    if (m_servicesCount == 0)
+    {
         std::cout << "  Услуги:  нет" << std::endl;
     }
-    else {
+    else
+    {
         std::cout << "  Услуги:  ";
-        for (int i = 0; i < m_servicesCount; ++i) {
+        for (int i = 0; i < m_servicesCount; ++i)
+        {
             std::cout << m_requestedServices[i];
-            if (i < m_servicesCount - 1) {
+            if (i < m_servicesCount - 1)
+            {
                 std::cout << ", ";
             }
         }
@@ -114,25 +125,29 @@ void Guest::printInfo() const {
     std::cout << "==========================" << std::endl;
 }
 
-// Содержательный метод 2: запрос услуги
-void Guest::requestService(const std::string& serviceName) {
-    // Проверка: название не пустое
-    if (serviceName.empty()) {
-        std::cout << " !!! Название услуги не может быть пустым." << std::endl;
-        return;
+// Запрос услуги
+void Guest::RequestService(const std::string& serviceName)
+{
+    // Раньше при нарушении печаталось сообщение и метод молча завершался,
+    // теперь метод бросает исключение: решение, что делать, принимает вызывающий код.
+    // Все проверки - до изменения списка
+    if (serviceName.empty())
+    {
+        throw InvalidServiceName{};
     }
 
-    // Проверка: нет дубликатов
-    for (int i = 0; i < m_servicesCount; ++i) {
-        if (m_requestedServices[i] == serviceName) {
-            std::cout << " !!! Услуга \"" << serviceName << "\" уже запрошена гостем " << m_name << "." << std::endl;
-            return;
+    for (int i = 0; i < m_servicesCount; ++i)
+    {
+        if (m_requestedServices[i] == serviceName)
+        {
+            throw DuplicateService{ m_name, serviceName };
         }
     }
 
-    // Если массив заполнен — расширение
-    if (m_servicesCount >= m_servicesCapacity) {
-        resizeArray();
+    // Если массив заполнен - расширение
+    if (m_servicesCount >= m_servicesCapacity)
+    {
+        ResizeArray();
     }
 
     m_requestedServices[m_servicesCount] = serviceName;
@@ -141,26 +156,30 @@ void Guest::requestService(const std::string& serviceName) {
     std::cout << "  Гость " << m_name << " запросил услугу \"" << serviceName << "\"." << std::endl;
 }
 
-// Содержательный метод 3: отмена услуги
-void Guest::cancelService(const std::string& serviceName) {
+// Отмена услуги
+void Guest::CancelService(const std::string& serviceName)
+{
     // Поиск услуги в массиве
     int foundIndex = -1;
-    for (int i = 0; i < m_servicesCount; ++i) {
-        if (m_requestedServices[i] == serviceName) {
+    for (int i = 0; i < m_servicesCount; ++i)
+    {
+        if (m_requestedServices[i] == serviceName)
+        {
             foundIndex = i;
             break;
         }
     }
 
-    // Проверка: услуга должна существовать
-    if (foundIndex == -1) {
-        std::cout << " !!! Услуга \"" << serviceName << "\" не найдена в списке гостя " << m_name << "." << std::endl;
-        return;
+    // Услуга должна существовать, иначе исключение
+    if (foundIndex == -1)
+    {
+        throw ServiceNotFound{ m_name, serviceName };
     }
 
-    // Сдвиг элементов после найденного на одну влево
-    for (int i = foundIndex; i < m_servicesCount - 1; ++i) {
-        m_requestedServices[i] = m_requestedServices[i + 1];
+    // Сдвиг элементов после найденного на одну позицию влево
+    for (int i = foundIndex; i < m_servicesCount - 1; ++i)
+    {
+        m_requestedServices[i] = std::move(m_requestedServices[i + 1]);
     }
 
     --m_servicesCount;
@@ -169,20 +188,35 @@ void Guest::cancelService(const std::string& serviceName) {
     std::cout << " Гость " << m_name << " отменил услугу \"" << serviceName << "\"." << std::endl;
 }
 
-Guest& Guest::withService(const std::string& service) {
-    requestService(service);  // добавление услуги
+// Добавление услуги с возвратом *this для цепочки вызовов
+Guest& Guest::WithService(const std::string& service)
+{
+    RequestService(service);
     return *this;
 }
 
-// Геттеры
-std::string Guest::getName() const {
+/*=============Геттеры================*/
+
+std::string Guest::GetName() const
+{
     return m_name;
 }
 
-std::string Guest::getPassport() const {
+std::string Guest::GetPassport() const
+{
     return m_passport;
 }
 
-int Guest::getServicesCount() const {
+int Guest::GetServicesCount() const
+{
     return m_servicesCount;
+}
+
+std::string Guest::GetService(int index) const
+{
+    if (index < 0 || index >= m_servicesCount)
+    {
+        throw std::out_of_range("индекс услуги вне диапазона: " + std::to_string(index));
+    }
+    return m_requestedServices[index];
 }

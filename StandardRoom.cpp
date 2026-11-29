@@ -1,5 +1,8 @@
-﻿#include <iostream>
-#include "StandardRoom.hpp"
+﻿#include "StandardRoom.hpp"
+
+#include "DomainExceptions.hpp"
+
+#include <iostream>
 
 
 StandardRoom::StandardRoom(int number, double basePrice)
@@ -8,15 +11,24 @@ StandardRoom::StandardRoom(int number, double basePrice)
     std::cout << "StandardRoom() создан: номер " << number << "\n";
 }
 
-double StandardRoom::calculateCost(int nights) const {
-    // Цена за кол-во ночей
-    return (nights * getPricePerNight());
+// Стоимость проживания: цена за ночь * количество ночей
+double StandardRoom::CalculateCost(int nights) const
+{
+    // Правило минимального срока проверяется для каждой категории
+    if (nights < MIN_STAY_NIGHTS)
+    {
+        throw MinStayViolation{ GetNumber(), MIN_STAY_NIGHTS, nights };
+    }
+    return nights * GetPricePerNight();
 }
 
-std::string StandardRoom::getDescription() const {
-    return BaseRoom::getDescription() + ", категория: Стандарт\n" ;
+// Дополнение: описание базового класса плюс категория
+std::string StandardRoom::GetDescription() const
+{
+    return BaseRoom::GetDescription() + ", категория: Стандарт";
 }
 
-std::unique_ptr<BaseRoom> StandardRoom::Clone() const {
+std::unique_ptr<BaseRoom> StandardRoom::Clone() const
+{
     return std::make_unique<StandardRoom>(*this); // Копирование всех полей
 }

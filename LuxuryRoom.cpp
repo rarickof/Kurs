@@ -1,6 +1,8 @@
-﻿#include <iostream>
-#include "LuxuryRoom.hpp"
+﻿#include "LuxuryRoom.hpp"
 
+#include "DomainExceptions.hpp"
+
+#include <iostream>
 
 LuxuryRoom::LuxuryRoom(int number, double basePrice)
     : BaseRoom{ number, basePrice }
@@ -8,36 +10,41 @@ LuxuryRoom::LuxuryRoom(int number, double basePrice)
     std::cout << "LuxuryRoom() создан: номер " << number << "\n";
 }
 
-double LuxuryRoom::calculateCost(int nights) const {
-    if (nights <= MIN_STAY_NIGHT) {
-        std::cout << "Нельзя забронировать номер Люкс меньше чем на 2 ночи";
-        return 0.0;
+// Стоимость проживания: цена * ночи * наценка за премиум-обслуживание
+double LuxuryRoom::CalculateCost(int nights) const
+{
+    // Правило "Люкса": меньше двух ночей бронировать нельзя.
+    if (nights < MIN_STAY_NIGHTS)
+    {
+        throw MinStayViolation{ GetNumber(), MIN_STAY_NIGHTS, nights };
     }
-    // Цена за кол-во ночей и наценки за премиум обсуживание
-    return (nights * getPricePerNight()) * 1.5;
+    return (nights * GetPricePerNight()) * LUXURY_MARKUP;
 }
 
-//Замена
-std::string LuxuryRoom::getDescription() const {
+// Замена: описание не использует описание базового класса
+std::string LuxuryRoom::GetDescription() const
+{
     std::string status;
-    //Поиск первого вхождения подстроки
+    // Поиск первого вхождения подстроки
     const std::size_t pos = m_status.find("Свободен");
-    //сравнение с константой отсутствие элемента (-1)
+    // Сравнение с константой: отсутствие элемента (npos)
     if (pos != std::string::npos)
     {
-        // подстрока: с позиции pos, 8 символов
+        // Подстрока: с позиции pos, 8 символов (на результат не влияет)
         const std::string part = m_status.substr(pos, 8);
     }
     if (m_status == "Свободен")
     {
         status = " Свободен";
     }
-    else {
+    else
+    {
         status = " Занят";
     }
-    return "Люксовый номер:" + std::to_string(getNumber()) + status;
+    return "Люксовый номер:" + std::to_string(GetNumber()) + status;
 }
 
-std::unique_ptr<BaseRoom> LuxuryRoom::Clone() const {
+std::unique_ptr<BaseRoom> LuxuryRoom::Clone() const
+{
     return std::make_unique<LuxuryRoom>(*this); // Копирование всех полей
 }

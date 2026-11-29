@@ -1,7 +1,14 @@
 ﻿#pragma once
-#include "BaseRoom.hpp"
 
-class StandardRoom : public BaseRoom
+#include "BaseRoom.hpp"
+#include "IIncludedServices.hpp"
+
+#include <string_view>
+
+// Стандартный номер: в стоимость включён завтрак.
+// Множественное наследование: один базовый класс с состоянием (BaseRoom)
+// плюс интерфейс (IIncludedServices)
+class StandardRoom : public BaseRoom, public IIncludedServices
 {
 private:
     //немедленная инициализация неизменяемого общего значения
@@ -9,13 +16,22 @@ private:
 public:
     StandardRoom(int number, double basePrice);
 
-    ~StandardRoom() {
-        std::cout << "~StandardRoom: номер " << getNumber() << "\n";
-    }
+    ~StandardRoom() noexcept override = default;
 
-    //переопределение — предоставления в производном классе новой реализации метода,
-    //свойства, индексатора или события, которые уже есть в базовом классе.
-    double calculateCost(int nights) const override;//проверка, что метод действительно переопределяет виртуальный метод базы.
-    std::string getDescription() const override;
-    std::unique_ptr<BaseRoom> Clone() const override;
+    // Переопределение (позднее связывание): стоимость = ночи * цена за ночь.
+    // Бросает MinStayViolation, если ночей меньше минимального срока
+    [[nodiscard]] double CalculateCost(int nights) const override;
+
+    // Описание номера: описание базового класса плюс категория
+    [[nodiscard]] std::string GetDescription() const override;
+
+    // Возвращает копию этого номера (глубокое копирование)
+    [[nodiscard]] std::unique_ptr<BaseRoom> Clone() const override;
+
+    // Реализация метода интерфейса IIncludedServices:
+    // в стоимость Стандарта входит завтрак (string_view - ссылка на строку без копирования)
+    bool IncludesService(std::string_view serviceName) const override
+    {
+        return serviceName == "Завтрак";
+    }
 };

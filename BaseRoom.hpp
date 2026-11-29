@@ -1,62 +1,93 @@
 ﻿#pragma once
-#include <string>
-#include <memory>
-#include <iostream>
+
 #include "Guest.hpp"
 
+#include <memory>
+#include <string>
+
+// Родительский класс с наследниками: EconomyRoom, StandardRoom, LuxuryRoom
 class BaseRoom {
 private:
     int m_number;                    // Номер комнаты
     double m_pricePerNight;          // Стоимость за ночь
-    std::weak_ptr<Guest> m_currentGuest;
-    std::shared_ptr<BaseRoom> m_base_room{};
-    //позволяет инициализировать поле прямо в классе
-    inline static int m_num_of_rooms{ 0 };//Количество созданных номеров
+    std::weak_ptr<Guest> m_currentGuest; // Текущий жилец (агрегация: номер гостем не владеет)
 
-    bool validateRoomData(int number, double pricePerNight) const;
+    // Количество созданных номеров (inline static - инициализация прямо в классе)
+    inline static int m_numOfRooms{ 0 };
+
+    // Проверяет данные номера.
+    // Бросает InvalidRoomData, если номер <= 0 или цена <= 0
+    static void ValidateRoomData(int number, double pricePerNight);
+
+protected:
+    // "Свободен" | "Занят" | "Требуется уборка"
+    std::string m_status{ "Свободен" };
 
 public:
-
-    // Конструктор с параметрами
+    // Создаёт номер. Бросает InvalidRoomData вместо создания "номера 0"
+    // со значениями по умолчанию: объект с неверными данными не появляется вовсе
     BaseRoom(int number, double pricePerNight);
 
     //Конструктор копирования
     BaseRoom(const BaseRoom& other);
 
     // Оператор присваивания a = b
-    // Если не писать поверхностный оператор поэлементно скопирует все поля. 
-    BaseRoom& operator=(const BaseRoom& other);// глубокое присваивание
+    BaseRoom& operator=(const BaseRoom& other);
 
-    //Нужен для отчистки сначала памяти наследника,
-    //затем памяти базы
-    virtual ~BaseRoom() {
-        std::cout << "~BaseRoom(): номер " << m_number << "\n";
+    // Перемещающие операции не бросают исключений
+    BaseRoom(BaseRoom&& other) noexcept = default;
+    BaseRoom& operator=(BaseRoom&& other) noexcept = default;
+
+    // Виртуальный деструктор: сначала очищается память наследника, затем базы.
+    // noexcept - деструктор не бросает исключений
+    virtual ~BaseRoom() noexcept = default;
+
+    // Виртуальный метод с реализацией: текстовое описание номера.
+    // Наследник может дополнить или заменить его (позднее связывание)
+    [[nodiscard]] virtual std::string GetDescription() const;
+
+    // Чистый виртуальный метод делает класс абстрактным(нельзя создать объект BaseRoom).
+    // Стоимость проживания за nights ночей; у каждой категории своя формула.
+    // Бросает MinStayViolation, если срок меньше минимального
+    [[nodiscard]] virtual double CalculateCost(int nights) const = 0;
+
+    // Производный класс должен вернуть указатель на копию самого себя (глубокое копирование)
+    [[nodiscard]] virtual std::unique_ptr<BaseRoom> Clone() const = 0;
+
+    // Невиртуальный метод - раннее связывание: версия выбирается при компиляции
+    // по типу указателя или ссылки. Через BaseRoom& всегда вызовется эта версия,
+    // даже если объект на самом деле EconomyRoom (который скрывает метод своей версией).
+    [[nodiscard]] std::string GetKind() const
+    {
+        return " номер гостиницы";
     }
 
-    // Виртуальный метод с реализацией, наследник может переопределить
-    virtual std::string getDescription() const;
+    /*=============Содержательные методы================*/
 
-    // Чистый виртуальный метод делает класс абстрактным, нельзя создать объект
-    // нет реализации
-    virtual double calculateCost(int nights) const = 0;
-    //производный класс должен переопределить эту функцию и вернуть указатель на копию самого себя
-    virtual std::unique_ptr<BaseRoom> Clone() const = 0;
+    // Заселение гостя
+    void CheckIn(std::shared_ptr<Guest> guest);
+    // Выселение гостя
+    void CheckOut();     
+    // Печатает номер, цену, статус и имя жильца (если есть)
+    void PrintInfo() const; 
+    // Свободен ли номер для заселения (обычный результат проверки, не ошибка)
+    bool IsAvailable() const;
 
-    // Содержательные методы
-    void checkIn(std::shared_ptr<Guest> guest);      // Заселение гостя (Агрегация)
-    void checkOut();                 // Выселение гостя
-    void printInfo() const;          // Вывод информации о номере
-    bool isAvailable() const;
+    // Меняет число-номер комнаты и возвращает новое значение.
+    // Бросает InvalidRoomData, если новый номер <= 0
+    int SetNumber(int number);
 
-    int setNumber(int number);
+    /*=============Геттеры================*/
 
-    // Геттеры Room
-    [[nodiscard]] int getNumber() const;
-    [[nodiscard]] double getPricePerNight() const;
-    [[nodiscard]] std::string getStatus() const;
+    // Номер комнаты
+    [[nodiscard]] int GetNumber() const;
 
-    [[nodiscard]] static int getUsedRooms();
-protected:
-    // "Свободен" | "Занят" | "Требуется уборка"
-    std::string m_status;
+    // Цена за ночь
+    [[nodiscard]] double GetPricePerNight() const;
+
+    // Статус комнаты
+    [[nodiscard]] std::string GetStatus() const;
+
+    // Сколько номеров создано за время работы программы
+    [[nodiscard]] static int GetUsedRooms();
 };
