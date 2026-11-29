@@ -38,8 +38,8 @@ public:
 class FreeCancellation final : public ICancellationPolicy
 {
 public:
-    // Штраф всегда 0 (аргументы не нужны)
-    [[nodiscard]] double PenaltyFor(int /*hoursBeforeArrival*/, double /*nightPrice*/) const override
+    // Штраф всегда 0
+    [[nodiscard]] double PenaltyFor(int hoursBeforeArrival, double nightPrice) const override
     {
         return 0.0;
     }
