@@ -1,6 +1,13 @@
-Lab 02 - Классы, агрегация и композиция. Язык программирования с ручным управлением памятью
-
-Проект состоит из файлов main.cpp, Guest.cpp, Hotel.cpp и Room.cpp, а также заголовочных файлов/
+Где что реализовано (C++)
+Задание	Где
+1. Интерфейс	IServiceBundle.hpp, ICancellationPolicy.hpp — только чисто виртуальные методы и виртуальный деструктор, полей нет
+2. Работа через интерфейс	chargeForService(const IServiceBundle&, …) в ServiceCharge.cpp; в main.cpp — reportServiceCharge
+3. Множественное наследование	StandardRoom, LuxuryRoom : BaseRoom + IServiceBundle
+4. Раннее / позднее связывание	невиртуальный getKind() против виртуального getDescription(), showBinding в main.cpp
+5. dynamic_cast	Hotel::orderService, demoDynamicCast в main.cpp
+6. Конфигурирование	BaseRoom::m_cancellationPolicy (unique_ptr<ICancellationPolicy>), CancellationPolicies.*, setCancellationPolicy
+7. Исключения	HotelExceptions.hpp; throw в BaseRoom, Guest, Hotel, LuxuryRoom; catch в main.cpp
+noexcept	деструкторы и перемещающие операции всех классов; проверка static_assert в начале main.cpp
 
 Описание проекта:
 Класс Hotel владеет массивом объектов Room. Номера не могут существовать без отеля. При уничтожении отеля номера уничтожаются автоматически.
