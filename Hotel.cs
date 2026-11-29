@@ -13,19 +13,14 @@ namespace KursVar_2
         // Конструктор с параметрами
         public Hotel(string name)
         {
+            if (string.IsNullOrEmpty(name))
+            {
+                throw new InvalidHotelDataException();   // было: _name = "Без названия"
+            }
+            _name = name;
             _rooms = new BaseRoom[INITIAL_CAPACITY];
             _roomsCapacity = INITIAL_CAPACITY;
             _roomsCount = 0;
-
-
-            if (string.IsNullOrEmpty(name))
-            {
-                _name = "Без названия";
-            }
-            else
-            {
-                _name = name;
-            }
         }
 
         // принимает текущий номер через this
@@ -68,17 +63,13 @@ namespace KursVar_2
         // 1: Добавление номера
         public void AddRoom(BaseRoom room)
         {
-            // Правило: Номер комнаты должен быть строго больше 0
-            if (room.Number <= 0)
+            if (room == null)
             {
-                Console.WriteLine(" !!! Номер комнаты должен быть больше 0. Добавление отклонено.\n");
-                return;
+                throw new ArgumentNullException(nameof(room), "нельзя добавить в отель пустой номер");
             }
-            // Защита от дубликатов 
             if (RoomExists(room.Number))
             {
-                Console.WriteLine(" !!! Номер {0} уже существует в отеле.\n", room.Number);
-                return;
+                throw new DuplicateRoomException(room.Number);   // было: WriteLine + return
             }
 
             if (_roomsCount >= _roomsCapacity)
@@ -115,58 +106,83 @@ namespace KursVar_2
             Console.WriteLine("=========================================\n");
         }
 
-        // 3: Заселение гостя
-        public void CheckInGuestToRoom(Guest guest, int roomNumber)
+        // Поиск номера или исключение; исключения CheckIn/CheckOut летят дальше к вызывающему коду
+        public BaseRoom GetRoom(int roomNumber)
         {
-            //поиск номера
-            BaseRoom targetRoom = null;
             for (int i = 0; i < _roomsCount; ++i)
             {
                 if (_rooms[i].Number == roomNumber)
                 {
-                    targetRoom = _rooms[i];
-                    break;
+                    return _rooms[i];
                 }
             }
+            throw new RoomNotFoundException(roomNumber);
+        }
+        public void CheckInGuestToRoom(Guest guest, int roomNumber) => GetRoom(roomNumber).CheckIn(guest);
+        public void CheckOutFromRoom(int roomNumber) => GetRoom(roomNumber).CheckOut();
 
-            if (targetRoom == null)
+        // Прайс-лист отеля: услуги предоставляет гостиница, а не номер
+        public static double BaseServicePrice(string serviceName)
+        {
+            switch (serviceName)
             {
-                Console.WriteLine($" !!! Номер {roomNumber} не найден в отеле.\n");
-                return;
+                case "Завтрак": return 300.0;
+                case "Парковка": return 200.0;
+                case "Прачечная": return 500.0;
+                case "Такси": return 700.0;
+                default: throw new UnknownServiceException(serviceName);
             }
-            targetRoom.CheckIn(guest);
         }
 
-        // 4: Выселение гостя
-        public void CheckOutFromRoom(int roomNumber)
+        // Работа через ИНТЕРФЕЙС: какой класс номера за ним — неизвестно
+        public static double PriceUnderTariff(IIncludedServices tariff, string serviceName)
         {
-            BaseRoom targetRoom = null;
-            for (int i = 0; i < _roomsCount; ++i)
+            if (tariff.IncludesService(serviceName))
             {
-                if (_rooms[i].Number == roomNumber)
-                {
-                    targetRoom = _rooms[i];
-                    break;
-                }
+                return 0.0;                       // входит в тариф — платить не нужно
             }
+            return BaseServicePrice(serviceName);
+        }
 
-            if (targetRoom == null)
+        // Проверка типа во время выполнения: is (аналог dynamic_cast в C++)
+        public double ServicePriceFor(BaseRoom room, string serviceName)
+        {
+            if (room is IIncludedServices tariff)
             {
-                Console.WriteLine($" !!! Номер {roomNumber} не найден в отеле.\n");
-                return;
+                return PriceUnderTariff(tariff, serviceName);
             }
-            targetRoom.CheckOut();
+            return BaseServicePrice(serviceName);  // Эконом интерфейса не реализует
+        }
+
+        public double FormBill(Guest guest, BaseRoom room, int nights)
+        {
+            double sum = room.CalculateCost(nights);   // виртуальный метод — позднее связывание
+            for (int i = 0; i < guest.ServicesCount; ++i)
+            {
+                sum += ServicePriceFor(room, guest.GetService(i));
+            }
+            return sum;
+        }
+
+        public void PrintBill(Guest guest, BaseRoom room, int nights)
+        {
+            // Итог считается ДО вывода: при исключении на экране не остаётся half-счёта
+            double total = FormBill(guest, room, nights);
+            Console.WriteLine($"--- Счёт: номер {room.Number}, {nights} ноч. ---");
+            Console.WriteLine($"  Проживание: {room.CalculateCost(nights)}");
+            for (int i = 0; i < guest.ServicesCount; ++i)
+            {
+                string service = guest.GetService(i);
+                Console.WriteLine($"  {service}: {ServicePriceFor(room, service)}");
+            }
+            Console.WriteLine($"  Итого: {total}");
         }
 
         // Свойства
         public string Name
-        {
-            get { return _name; }
-        }
+        {  get { return _name; } }
 
         public int RoomCount
-        {
-            get { return _roomsCount; }
-        }
+        { get { return _roomsCount; } }
     }
 }

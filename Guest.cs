@@ -2,6 +2,8 @@
 
 namespace KursVar_2
 {
+    // Гость гостиницы: имя, паспорт и список заказанных дополнительных услуг.
+    // Список услуг - динамический массив, который расширяется автоматически.
     public class Guest
     {
         private string _name;
@@ -13,40 +15,30 @@ namespace KursVar_2
         private const int INITIAL_CAPACITY = 5; // Начальная ёмкость динамического массива
 
 
-        private bool ValidateData(string name, string passport)
+        // Проверка правил предметной области для данных гостя.
+        // нарушение правила - исключение InvalidGuestDataException
+        private static void ValidateData(string name, string passport)
         {
-            if (String.IsNullOrEmpty(name))
+            if (String.IsNullOrEmpty(name) || String.IsNullOrEmpty(passport))
             {
-                Console.WriteLine(" !!! Имя гостя не может быть пустым!");
-                return false;
+                throw new InvalidGuestDataException(name, passport);
             }
-            if (String.IsNullOrEmpty(passport))
-            {
-                Console.WriteLine(" !!! Номер паспорта не может быть пустым!");
-                return false;
-            }
-            return true;
         }
 
-        // Конструктор с параметрами
+        // Конструктор с параметрами.
+        // Бросает InvalidGuestDataException, если имя или паспорт пустые:
+        // гость с неверными данными не создаётся
         public Guest(string name, string passport)
         {
+            ValidateData(name, passport);
+
+            _name = name;
+            _passport = passport;
             _requestedServices = new string[INITIAL_CAPACITY];
             _servicesCount = 0;
             _servicesCapacity = INITIAL_CAPACITY;
-
-            if (!ValidateData(name, passport))
-            {
-                Console.WriteLine(" !!! Гость создан с некорректными данными. \n     Установлены значения по умолчанию.");
-                _name = "Неизвестный";
-                _passport = "0000 000000";
-            }
-            else
-            {
-                _name = name;
-                _passport = passport;
-            }
         }
+        // Глубокая копия: новый объект с собственным массивом услуг
         public Guest DeepCopy()
         {
             // поверхностная копия всех полей
@@ -81,7 +73,7 @@ namespace KursVar_2
             Console.WriteLine(" Массив услуг расширен до {0} элементов.", _servicesCapacity);
         }
 
-        // 1: вывод информации
+        // вывод информации: имя, паспорт и список услуг одной строкой
         public override string ToString()
         {
             string services = "нет"; // Значение по умолчанию
@@ -99,16 +91,22 @@ namespace KursVar_2
 
         }
 
-        // 2: запрос услуги
+        // запрос услуги: добавляет услугу в список гостя; при нехватке места расширяет массив.
+        // Бросает InvalidServiceNameException (пустое название) и DuplicateServiceException
+        // (услуга уже заказана). Все проверки - до изменения списка (строгая гарантия)
         public void RequestService(string serviceName)
         {
+            if (String.IsNullOrEmpty(serviceName))
+            {
+                throw new InvalidServiceNameException();
+            }
+
             // Проверка: нет дубликатов
             for (int i = 0; i < _servicesCount; i++)
             {
                 if (_requestedServices[i] == serviceName)
                 {
-                    Console.WriteLine(" !!! Услуга {0} уже запрошена гостем {1}.", serviceName, _name);
-                    return;
+                    throw new DuplicateServiceException(_name, serviceName);
                 }
             }
 
@@ -125,7 +123,16 @@ namespace KursVar_2
             Console.WriteLine(" Гость {0} запросил услугу {1}.", _name, serviceName);
         }
 
-        // 3: отмена услуги
+        // Добавляет услугу и возвращает самого гостя (this): можно писать цепочкой
+        // guest.WithService("Завтрак").WithService("Парковка")
+        public Guest WithService(string serviceName)
+        {
+            RequestService(serviceName);
+            return this;
+        }
+
+        // отмена услуги: удаляет услугу из списка, сдвигая остальные влево.
+        // Бросает ServiceNotFoundException, если такой услуги у гостя нет
         public void CancelService(string serviceName)
         {
             // Поиск услуги в массиве
@@ -142,8 +149,7 @@ namespace KursVar_2
             // Проверка: услуга должна существовать
             if (foundIndex == -1)
             {
-                Console.WriteLine($" !!! Услуга {serviceName} не найдена в списке гостя {_name}.");
-                return;
+                throw new ServiceNotFoundException(_name, serviceName);
             }
 
             // Сдвиг элементов после найденного на одну позицию влево
@@ -159,20 +165,25 @@ namespace KursVar_2
             Console.WriteLine(" Гость {0} отменил услугу {1}.", _name, serviceName);
         }
 
+        // Название услуги по её позиции в списке
+        // Бросает ArgumentOutOfRangeException при неверном индексе
+        public string GetService(int index)
+        {
+            if (index < 0 || index >= _servicesCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), index, "индекс услуги вне диапазона");
+            }
+            return _requestedServices[index];
+        }
+
         // Свойства
         public string Name
-        {
-            get { return _name; }
-        }
+        { get { return _name; } }
 
         public string Passport
-        {
-            get { return _passport; }
-        }
+        {  get { return _passport; } }
 
         public int ServicesCount
-        {
-            get { return _servicesCount; }
-        }
+        {  get { return _servicesCount; } }
     }
 }
