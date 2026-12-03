@@ -130,6 +130,27 @@ int BaseRoom::SetNumber(int number)
     return m_number = number;
 }
 
+
+// ЛР6 сравнение номеров по числу-номеру комнаты
+bool BaseRoom::operator==(const BaseRoom& other) const
+{
+    return m_number == other.m_number;
+}
+
+// <=> написан вручную, а не = default: defaulted-версия сравнивала бы все поля подряд,
+// включая std::weak_ptr<Guest> и статус, а weak_ptr не сравнивается.
+// Порядок и равенство идут по одному и тому же полю, поэтому согласованы
+std::strong_ordering BaseRoom::operator<=>(const BaseRoom& other) const
+{
+    return m_number <=> other.m_number;
+}
+
+// ЛР6 вывод номера в поток через ссылку на базовый класс
+std::ostream& operator<<(std::ostream& out, const BaseRoom& room)
+{
+    return out << room.GetDescription();   // позднее связывание внутри: версия настоящего типа
+}
+
 /*=============Геттеры================*/
 
 int BaseRoom::GetNumber() const

@@ -157,9 +157,12 @@
     <ClInclude Include="EconomyRoom.hpp" />
     <ClInclude Include="Guest.hpp" />
     <ClInclude Include="Hotel.hpp" />
+    <ClInclude Include="HotelMath.hpp" />
     <ClInclude Include="ICancellationPolicy.hpp" />
     <ClInclude Include="IIncludedServices.hpp" />
     <ClInclude Include="LuxuryRoom.hpp" />
+    <ClInclude Include="RoomCatalog.hpp" />
+    <ClInclude Include="Rubles.hpp" />
     <ClInclude Include="StandardRoom.hpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

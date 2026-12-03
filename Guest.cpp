@@ -128,9 +128,6 @@ void Guest::PrintInfo() const
 // Запрос услуги
 void Guest::RequestService(const std::string& serviceName)
 {
-    // Раньше при нарушении печаталось сообщение и метод молча завершался,
-    // теперь метод бросает исключение: решение, что делать, принимает вызывающий код.
-    // Все проверки - до изменения списка
     if (serviceName.empty())
     {
         throw InvalidServiceName{};
@@ -156,36 +153,43 @@ void Guest::RequestService(const std::string& serviceName)
     std::cout << "  Гость " << m_name << " запросил услугу \"" << serviceName << "\"." << std::endl;
 }
 
-// Отмена услуги
+
+// ЛР6: общая часть обеих версий CancelService (код записан в одном месте, а не дважды)
+void Guest::RemoveServiceAt(int index)
+{
+    for (int i = index; i < m_servicesCount - 1; ++i)
+    {
+        m_requestedServices[i] = std::move(m_requestedServices[i + 1]);
+    }
+    --m_servicesCount;
+    m_requestedServices[m_servicesCount] = "";
+}
+
+// ЛР6 версия 1 перегрузки: отмена услуги по названию
 void Guest::CancelService(const std::string& serviceName)
 {
-    // Поиск услуги в массиве
-    int foundIndex = -1;
     for (int i = 0; i < m_servicesCount; ++i)
     {
         if (m_requestedServices[i] == serviceName)
         {
-            foundIndex = i;
-            break;
+            RemoveServiceAt(i);
+            std::cout << " Гость " << m_name << " отменил услугу \"" << serviceName << "\".\n";
+            return;
         }
     }
+    throw ServiceNotFound{ m_name, serviceName };
+}
 
-    // Услуга должна существовать, иначе исключение
-    if (foundIndex == -1)
+// ЛР6 версия 2 перегрузки: отмена услуги по позиции в списке
+void Guest::CancelService(int index)
+{
+    if (index < 0 || index >= m_servicesCount)
     {
-        throw ServiceNotFound{ m_name, serviceName };
+        throw std::out_of_range("индекс услуги вне диапазона: " + std::to_string(index));
     }
-
-    // Сдвиг элементов после найденного на одну позицию влево
-    for (int i = foundIndex; i < m_servicesCount - 1; ++i)
-    {
-        m_requestedServices[i] = std::move(m_requestedServices[i + 1]);
-    }
-
-    --m_servicesCount;
-    m_requestedServices[m_servicesCount] = "";
-
-    std::cout << " Гость " << m_name << " отменил услугу \"" << serviceName << "\"." << std::endl;
+    const std::string serviceName = m_requestedServices[index];   // имя запоминаем до удаления
+    RemoveServiceAt(index);
+    std::cout << " Гость " << m_name << " отменил услугу \"" << serviceName << "\" (позиция " << index << ").\n";
 }
 
 // Добавление услуги с возвратом *this для цепочки вызовов
