@@ -150,3 +150,30 @@ public:
         : std::logic_error{ "некорректное бронирование: " + reason }
     {}
 };
+
+
+// ======================= ЛР6 =======================
+
+// В заселении нет конкретного номера, а свободных номеров не осталось.
+// Бросает Hotel::CheckInGuestToRoom(guest) - версия перегрузки без числа-номера.
+// Это нарушение правила, а не результат поиска: гость пришёл, а селить некуда
+// (в отличие от Hotel::PrintAvailableRooms, где «свободных нет» - обычный ответ)
+class NoAvailableRoom : public std::runtime_error
+{
+public:
+    explicit NoAvailableRoom(const std::string& hotelName)
+        : std::runtime_error{ "в отеле \"" + hotelName + "\" нет свободных номеров" }
+    {}
+};
+
+// Некорректная денежная сумма: отрицательные рубли или копейки вне 0..99.
+// Бросает конструктор Rubles(рубли, копейки). Это логическая ошибка:
+// в правильной программе такую сумму составить не должны
+class InvalidMoneyData : public std::logic_error
+{
+public:
+    InvalidMoneyData(long long rubles, int kopecks)
+        : std::logic_error{ "некорректная сумма: рубли=" + std::to_string(rubles)
+            + ", копейки=" + std::to_string(kopecks) }
+    {}
+};

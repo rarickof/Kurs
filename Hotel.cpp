@@ -164,11 +164,28 @@ void Hotel::PrintAvailableRooms() const
     std::cout << "=========================================\n";
 }
 
-// Заселение гостя
+// ЛР6 версия 1 перегрузки: заселение в номер с заданным числом
 void Hotel::CheckInGuestToRoom(std::shared_ptr<Guest> guest, int roomNumber)
 {
     // Если номера нет - FindRoom бросит RoomNotFound; исключения CheckIn летят дальше
     FindRoom(roomNumber).CheckIn(guest);
+}
+
+
+// ЛР6 версия 2 перегрузки: номер не задан - берётся первый свободный
+void Hotel::CheckInGuestToRoom(std::shared_ptr<Guest> guest)
+{
+    for (int i = 0; i < m_roomsCount; ++i)
+    {
+        if (m_rooms[i]->IsAvailable())
+        {
+            m_rooms[i]->CheckIn(guest);   // исключения CheckIn летят дальше к вызывающему коду
+            return;
+        }
+    }
+    // Заселить некуда: гость пришёл, а места нет - нарушение правила, а не обычный результат
+    // поиска (в отличие от PrintAvailableRooms, где «свободных нет» - обычный ответ)
+    throw NoAvailableRoom{ m_name };
 }
 
 // Выселение гостя
@@ -238,7 +255,7 @@ double Hotel::ServicePriceFor(const BaseRoom& room, std::string_view serviceName
     return BaseServicePrice(serviceName); // тарифа с услугами нет - цена отеля по прайс-листу
 }
 
-// Полная стоимость проживания с услугами
+// ЛР6 версия 1 перегрузки: полная стоимость проживания с услугами, номер передан объектом
 double Hotel::FormBill(const Guest& guest, const BaseRoom& room, int nights) const
 {
     // Стоимость проживания зависит от категории номера (виртуальный метод, позднее связывание)
@@ -248,6 +265,15 @@ double Hotel::FormBill(const Guest& guest, const BaseRoom& room, int nights) con
         sum += ServicePriceFor(room, guest.GetService(i));
     }
     return sum;
+}
+
+
+// ЛР6 версия 2 перегрузки: номер задан числом. Находит номер и передаёт работу версии 1
+// (правило расчёта записано в одном месте). Вызов FormBill(guest, 201, 4) выбирает эту версию,
+// потому что 201 - это int, а FormBill(guest, room, 4) - версию 1: по типу второго аргумента
+double Hotel::FormBill(const Guest& guest, int roomNumber, int nights) const
+{
+    return FormBill(guest, GetRoom(roomNumber), nights);   // GetRoom бросит RoomNotFound
 }
 
 // Печать счёта
@@ -266,6 +292,20 @@ void Hotel::PrintBill(const Guest& guest, const BaseRoom& room, int nights) cons
         std::cout << "  " << service << ": " << ServicePriceFor(room, service) << "\n";
     }
     std::cout << "  Итого: " << total << "\n";
+}
+
+// ЛР6: сколько номеров свободно. Считает номера, для которых IsAvailable() истинно
+int Hotel::CountAvailable() const
+{
+    int count = 0;
+    for (int i = 0; i < m_roomsCount; ++i)
+    {
+        if (m_rooms[i]->IsAvailable())
+        {
+            ++count;
+        }
+    }
+    return count;
 }
 
 /*=============Геттеры================*/

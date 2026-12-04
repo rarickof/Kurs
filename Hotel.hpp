@@ -48,13 +48,20 @@ public:
     // Печатает описание всех свободных номеров
     void PrintAvailableRooms() const;
 
-    // Заселяет гостя в номер по числу.
-    // Бросает RoomNotFound, а также исключения BaseRoom::CheckIn
-    // (RoomOccupied, RoomNotReady): исключение пролетает сквозь Hotel к вызывающему коду
+    /*===== ЛР6 перегрузка методов =====*/
+
+   // Версия 1: заселение в номер с заданным числом.
+   // Бросает RoomNotFound, а также исключения BaseRoom::CheckIn (RoomOccupied, RoomNotReady):
+   // исключение пролетает сквозь Hotel к вызывающему коду
     void CheckInGuestToRoom(std::shared_ptr<Guest> guest, int roomNumber);
+
+    // Версия 2: номер не задан - гость заселяется в первый свободный.
+    // Бросает NoAvailableRoom, если свободных номеров нет
+    void CheckInGuestToRoom(std::shared_ptr<Guest> guest);
 
     // Выселяет гостя из номера по числу. Бросает RoomNotFound и RoomEmpty
     void CheckOutFromRoom(int roomNumber);
+
 
     // Возвращает номер по числу только для чтения (например, чтобы напечатать его состояние).
     // Бросает RoomNotFound
@@ -64,7 +71,7 @@ public:
     // Бросает UnknownService, если услуги нет в прайс-листе
     [[nodiscard]] static double BaseServicePrice(std::string_view serviceName);
 
-    // Цена услуги для тарифа, заданного ИНТЕРФЕЙСОМ: 0, если услуга включена
+    // Цена услуги для тарифа, заданного интерфейсом: 0, если услуга включена
     // в тариф, иначе цена по прайс-листу. Метод не знает, какой именно класс номера стоит
     // за интерфейсом: заработает и с любой новой категорией, реализующей IIncludedServices
     [[nodiscard]] static double PriceUnderTariff(const IIncludedServices& tariff, std::string_view serviceName);
@@ -74,12 +81,27 @@ public:
     // в тариф: Стандарт и Люкс - да, Эконом - нет (получение nullptr и плата по прайсу)
     [[nodiscard]] double ServicePriceFor(const BaseRoom& room, std::string_view serviceName) const;
 
+    // ЛР6: перегруженный расчёт счёта.
+  
+    // Версия 1: номер передан объектом.
     // Полная стоимость проживания гостя в номере на nights ночей с учётом заказанных услуг.
     // Бросает MinStayViolation (срок меньше минимального) и UnknownService
     [[nodiscard]] double FormBill(const Guest& guest, const BaseRoom& room, int nights) const;
 
+    // Версия 2: администратору известно только число-номер комнаты.
+    // Находит номер в отеле и вызывает версию 1. Бросает RoomNotFound, если номера нет
+    [[nodiscard]] double FormBill(const Guest& guest, int roomNumber, int nights) const;
+
+  
     // Печатает счёт: проживание, каждую услугу с ценой для этого номера и итог
     void PrintBill(const Guest& guest, const BaseRoom& room, int nights) const;
+
+
+    // ЛР6: сколько номеров свободно для заселения (обычный результат проверки, не ошибка).
+    // Вместе с GetRoomCount() даёт данные для шаблонной функции Percent (HotelMath.hpp):
+    // доля занятых номеров - Percent(GetRoomCount() - CountAvailable(), GetRoomCount())
+    [[nodiscard]] int CountAvailable() const;
+
 
     /*=============Геттеры================*/
 
