@@ -118,9 +118,36 @@ namespace KursVar_2
             }
             throw new RoomNotFoundException(roomNumber);
         }
-        public void CheckInGuestToRoom(Guest guest, int roomNumber) => GetRoom(roomNumber).CheckIn(guest);
-        public void CheckOutFromRoom(int roomNumber) => GetRoom(roomNumber).CheckOut();
 
+
+        /*===== ЛР6 перегрузка методов =====*/
+
+        // Версия 1: заселение в номер с заданным числом.
+        // Бросает RoomNotFoundException, а также исключения BaseRoom.CheckIn
+        // (RoomOccupiedException, RoomNotReadyException): исключение пролетает сквозь Hotel
+        // к вызывающему коду
+        public void CheckInGuestToRoom(Guest guest, int roomNumber) => GetRoom(roomNumber).CheckIn(guest);
+
+        // Версия 2: номер не задан - гость заселяется в первый свободный.
+        // Бросает NoAvailableRoomException, если свободных номеров нет
+        public void CheckInGuestToRoom(Guest guest)
+        {
+            for (int i = 0; i < _roomsCount; ++i)
+            {
+                if (_rooms[i].IsAvailable())
+                {
+                    _rooms[i].CheckIn(guest);   // исключения CheckIn летят дальше к вызывающему коду
+                    return;
+                }
+            }
+
+            // Заселить некуда: гость пришёл, а места нет - нарушение правила, а не обычный результат
+            // поиска (в отличие от PrintAvailableRooms, где «свободных нет» - обычный ответ)
+            throw new NoAvailableRoomException(_name);
+        }
+
+        // Выселяет гостя из номера по числу. Бросает RoomNotFoundException и RoomEmptyException
+        public void CheckOutFromRoom(int roomNumber) => GetRoom(roomNumber).CheckOut();
         // Прайс-лист отеля: услуги предоставляет гостиница, а не номер
         public static double BaseServicePrice(string serviceName)
         {
@@ -134,7 +161,7 @@ namespace KursVar_2
             }
         }
 
-        // Работа через ИНТЕРФЕЙС: какой класс номера за ним — неизвестно
+        // Работа через интерфейс: какой класс номера за ним — неизвестно
         public static double PriceUnderTariff(IIncludedServices tariff, string serviceName)
         {
             if (tariff.IncludesService(serviceName))
@@ -154,6 +181,11 @@ namespace KursVar_2
             return BaseServicePrice(serviceName);  // Эконом интерфейса не реализует
         }
 
+        // ЛР6 перегруженный расчёт счёта.
+
+        // Версия 1: номер передан объектом.
+        // Полная стоимость проживания гостя в номере на nights ночей с учётом заказанных услуг.
+        // Бросает MinStayViolationException (срок меньше минимального) и UnknownServiceException
         public double FormBill(Guest guest, BaseRoom room, int nights)
         {
             double sum = room.CalculateCost(nights);   // виртуальный метод — позднее связывание
@@ -162,6 +194,17 @@ namespace KursVar_2
                 sum += ServicePriceFor(room, guest.GetService(i));
             }
             return sum;
+        }
+
+        // Версия 2: администратору известно только число-номер комнаты.
+
+        // Находит номер в отеле и передаёт работу версии 1 (правило расчёта записано в одном месте).
+        // Вызов FormBill(guest, 201, 4) выбирает эту версию, потому что 201 - это int,
+        // а FormBill(guest, room, 4) - версию 1: выбор по типу второго аргумента.
+        // Бросает RoomNotFoundException, если номера нет
+        public double FormBill(Guest guest, int roomNumber, int nights)
+        {
+            return FormBill(guest, GetRoom(roomNumber), nights);   // GetRoom бросит RoomNotFoundException
         }
 
         public void PrintBill(Guest guest, BaseRoom room, int nights)
@@ -176,6 +219,22 @@ namespace KursVar_2
                 Console.WriteLine($"  {service}: {ServicePriceFor(room, service)}");
             }
             Console.WriteLine($"  Итого: {total}");
+        }
+
+        // ЛР6: сколько номеров свободно для заселения (обычный результат проверки, не ошибка).
+        // Вместе со свойством RoomCount даёт данные для обобщённого метода HotelMath.Percent:
+        // доля занятых номеров - HotelMath.Percent(RoomCount - CountAvailable(), RoomCount)
+        public int CountAvailable()
+        {
+            int count = 0;
+            for (int i = 0; i < _roomsCount; ++i)
+            {
+                if (_rooms[i].IsAvailable())
+                {
+                    ++count;
+                }
+            }
+            return count;
         }
 
         // Свойства

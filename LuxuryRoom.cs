@@ -7,7 +7,6 @@ namespace KursVar_2
     //Наследование от BaseRoom и реализация интерфейса IIncludedServices.
     public sealed class LuxuryRoom : BaseRoom, IIncludedServices
     {
-        public string Isbn;
 
         //немедленная инициализация неизменяемого общего значения
         private const int MIN_STAY_NIGHTS = 2;       // минимальный срок проживания (ночей)
@@ -48,13 +47,5 @@ namespace KursVar_2
         // Реализация метода интерфейса IIncludedServices:
         // в стоимость «Люкса» входят завтрак и парковка
         public bool IncludesService(string serviceName) => serviceName == "Завтрак" || serviceName == "Парковка";
-
-        //Проверяет, что obj не равен null.
-        //Проверяет, что obj действительно является экземпляром класса 
-        //Если проверки прошли, безопасно приводит obj к типу LuxuryRoom и сохраняет в новую переменную other.
-        public override bool Equals(object? obj) =>
-           obj is LuxuryRoom other && Number == other.Number;//&& сравнение obj и Isbn
-        //Метод возвращает хеш-код — целое число, которое представляет объект. Это нужно для быстрой работы хеш-таблиц
-        public override int GetHashCode() => Number.GetHashCode();
     }
 }

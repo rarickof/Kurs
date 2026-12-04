@@ -131,38 +131,58 @@ namespace KursVar_2
             return this;
         }
 
-        // отмена услуги: удаляет услугу из списка, сдвигая остальные влево.
+        /*===== ЛР6 зад. 1: перегрузка методов =====*/
+        // Два метода CancelService с одним именем и разными параметрами. Компилятор выбирает версию
+        // при сборке по типу аргумента: CancelService("Завтрак") - версия 1 (строка),
+
+        // CancelService(0) - версия 2 (число). 
+        // Тип возвращаемого значения в выборе версии не участвует.
+
+        // Версия 1: отмена услуги по названию: удаляет услугу из списка, сдвигая остальные влево.
         // Бросает ServiceNotFoundException, если такой услуги у гостя нет
         public void CancelService(string serviceName)
         {
             // Поиск услуги в массиве
-            int foundIndex = -1;
             for (int i = 0; i < _servicesCount; i++)
             {
                 if (_requestedServices[i] == serviceName)
                 {
-                    foundIndex = i;
-                    break;
+                    RemoveServiceAt(i);
+                    Console.WriteLine(" Гость {0} отменил услугу {1}.", _name, serviceName);
+                    return;
                 }
             }
 
             // Проверка: услуга должна существовать
-            if (foundIndex == -1)
+            throw new ServiceNotFoundException(_name, serviceName);
+        }
+
+        // Версия 2: отмена услуги по позиции в списке (позицию можно узнать через GetService).
+        // Бросает ArgumentOutOfRangeException при неверном индексе
+        public void CancelService(int index)
+        {
+            if (index < 0 || index >= _servicesCount)
             {
-                throw new ServiceNotFoundException(_name, serviceName);
+                throw new ArgumentOutOfRangeException(nameof(index), index, "индекс услуги вне диапазона");
             }
 
-            // Сдвиг элементов после найденного на одну позицию влево
-            for (int i = foundIndex; i < _servicesCount - 1; i++)
+            string serviceName = _requestedServices[index];   // имя запоминаем до удаления
+            RemoveServiceAt(index);
+            Console.WriteLine(" Гость {0} отменил услугу {1} (позиция {2}).", _name, serviceName, index);
+        }
+
+        // Общая часть обеих версий CancelService (код записан в одном месте, а не дважды):
+        // убирает услугу с позиции index - сдвигает следующие элементы влево, уменьшает счётчик
+        // и очищает последнюю ячейку. Индекс не проверяет - это делают вызывающие методы
+        private void RemoveServiceAt(int index)
+        {
+            for (int i = index; i < _servicesCount - 1; i++)
             {
                 _requestedServices[i] = _requestedServices[i + 1];
             }
 
-            // Уменьшаем счётчик и очищаем последний элемент
             --_servicesCount;
             _requestedServices[_servicesCount] = "";
-
-            Console.WriteLine(" Гость {0} отменил услугу {1}.", _name, serviceName);
         }
 
         // Название услуги по её позиции в списке
