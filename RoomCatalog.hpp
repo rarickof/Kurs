@@ -17,10 +17,6 @@
 //      RoomCatalog<Guest> guests{ "К" };        // не компилируется: Guest не наследник BaseRoom
 //      RoomCatalog<std::string> names{ "К" };   // это тоже
 
-// Шаблон целиком находится в .hpp: компилятор создаёт RoomCatalog<EconomyRoom> там, где его
-// встретил, и для этого ему нужен весь текст шаблона. Если разнести его на .hpp и .cpp,
-// сборка закончится ошибкой компоновщика.
-// Метод шаблона компилируется, только если он вызван
 template<typename T>
     requires std::derived_from<T, BaseRoom>
 class RoomCatalog

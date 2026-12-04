@@ -6,10 +6,10 @@
 
 template<typename T>
 
-// Концепт — именованное требование к типу, проверяется ПРИ КОМПИЛЯЦИИ.
+// Концепт — именованное требование к типу, проверяется при компиляции.
 // Numeric: тип целочисленный или с плавающей точкой.
-// std::integral и std::floating_point — готовые концепты из <concepts>,
-// Numeric — свой концепт, собранный из них.
+// std::integral и std::floating_point — готовые концепты из <concepts>
+
 concept Numeric = std::integral<T> || std::floating_point<T>;
 
 // Какую долю part составляет от whole, в процентах: Percent(3, 12) - это 25.
