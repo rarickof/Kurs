@@ -94,6 +94,16 @@ namespace KursVar_2
             : base($"неизвестная услуга: {serviceName}") { }
     }
 
+    // ЛР6: В заселении нет конкретного номера, а свободных номеров не осталось.
+    // Бросает Hotel.CheckInGuestToRoom(guest) - версия перегрузки без числа-номера.
+    // Это нарушение правила, а не результат поиска: гость пришёл, а селить некуда
+    // (в отличие от Hotel.PrintAvailableRooms, где «свободных нет» - обычный ответ)
+    public class NoAvailableRoomException : HotelException
+    {
+        public NoAvailableRoomException(string hotelName)
+            : base($"в отеле \"{hotelName}\" нет свободных номеров") { }
+    }
+
     // ======================= Нарушения данных =======================
 
     // Общий предок нарушений данных
@@ -135,5 +145,14 @@ namespace KursVar_2
     {
         public InvalidBookingDataException(string reason)
             : base($"некорректное бронирование: {reason}") { }
+    }
+
+    // ЛР6: Некорректная денежная сумма: отрицательные рубли или копейки вне 0..99.
+    // Бросает конструктор Rubles(рубли, копейки). Это нарушение данных (аналог std::logic_error):
+    // в правильной программе такую сумму составить не должны
+    public class InvalidMoneyDataException : HotelDataException
+    {
+        public InvalidMoneyDataException(long rubles, int kopecks)
+            : base($"некорректная сумма: рубли={rubles}, копейки={kopecks}") { }
     }
 }

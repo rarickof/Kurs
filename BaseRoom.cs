@@ -10,7 +10,11 @@ namespace KursVar_2
     // наследоваться только от одного класса, но реализовывать сколько угодно интерфейсов:
     // class StandartRoom : BaseRoom, IIncludedServices.
 
-    public abstract class BaseRoom : IComparable<BaseRoom>
+    // ЛР6 операторы сравнения. == и != перегружены поверх Equals и GetHashCode из ЛР 4:
+    // номера равны, если совпадает число-номер комнаты (сравнение по содержимому, а не по ссылке).
+    // Равенство и упорядочивание (IComparable) идут по одному и тому же полю - числу-номеру,
+    // поэтому не противоречат друг другу: равные номера не бывают «меньше» или «больше».
+    public abstract class BaseRoom : IComparable<BaseRoom>, IEquatable<BaseRoom>
     {
         private int _number;                    // Номер комнаты
         private double _pricePerNight;          // Стоимость за ночь
@@ -147,6 +151,95 @@ namespace KursVar_2
                 return 1;
             }
             return _number.CompareTo(other._number);
+        }
+
+        /*===== ЛР6 Equals, GetHashCode и операторы сравнения =====*/
+
+        // Equals и GetHashCode пересены сюда из LuxuryRoom (ЛР 4): раньше «Люкс 101» считался
+        // равным только другому «Люксу», а теперь равенство задано один раз для всех категорий.
+        // Если оставить свой Equals и в LuxuryRoom, он вернул бы false для Эконома №101, а Эконом
+        // №101 считал бы такой «Люкс» равным себе - равенство стало бы несимметричным.
+        // Вместе с == и != обязательно переопределяют Equals и GetHashCode: без этого компилятор
+        // выдаёт предупреждение, а коллекции и == считали бы равными разные объекты.
+
+        // Равенство без приведения типа (IEquatable<BaseRoom>): номера равны, если совпадает число
+        public bool Equals(BaseRoom? other)
+        {
+            if (other is null)
+            {
+                return false;
+            }
+            return _number == other._number;
+        }
+
+        // Равенство с произвольным объектом: объект другого типа - не равно
+        public override bool Equals(object? obj)
+        {
+            return obj is BaseRoom other && Equals(other);
+        }
+
+        // Равные номера обязаны давать одинаковый хеш-код (нужно для словарей и множеств).
+        // Число-номер не меняется после создания, поэтому хеш-код тоже постоянный
+        public override int GetHashCode()
+        {
+            return _number.GetHashCode();
+        }
+
+        // Операторы в C# - статические методы. == и != перегружаются только парой.
+        // Номер - ссылочный тип, поэтому нужно учесть null: две пустые ссылки равны,
+        // пустая и непустая - нет. Проверки «is null» не вызывают сам оператор, рекурсии нет
+        public static bool operator ==(BaseRoom? left, BaseRoom? right)
+        {
+            if (ReferenceEquals(left, right))
+            {
+                return true;
+            }
+            if (left is null || right is null)
+            {
+                return false;
+            }
+            return left.Equals(right);
+        }
+
+        public static bool operator !=(BaseRoom? left, BaseRoom? right)
+        {
+            return !(left == right);
+        }
+
+        // < и > тоже перегружаются парой (и <= с >=). В C++ их все давал один operator<=>,
+        // в C# каждый оператор пишется отдельно, но через общий CompareTo
+        public static bool operator <(BaseRoom? left, BaseRoom? right)
+        {
+            return Compare(left, right) < 0;
+        }
+
+        public static bool operator >(BaseRoom? left, BaseRoom? right)
+        {
+            return Compare(left, right) > 0;
+        }
+
+        public static bool operator <=(BaseRoom? left, BaseRoom? right)
+        {
+            return Compare(left, right) <= 0;
+        }
+
+        public static bool operator >=(BaseRoom? left, BaseRoom? right)
+        {
+            return Compare(left, right) >= 0;
+        }
+
+        // Общая часть операторов порядка: пустая ссылка меньше любого номера (как в CompareTo)
+        private static int Compare(BaseRoom? left, BaseRoom? right)
+        {
+            if (ReferenceEquals(left, right))
+            {
+                return 0;
+            }
+            if (left is null)
+            {
+                return -1;
+            }
+            return left.CompareTo(right);
         }
 
         // Нeвиртуальный метод - раннее связывание: версия выбирается при компиляции
