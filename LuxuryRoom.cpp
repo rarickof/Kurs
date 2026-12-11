@@ -48,3 +48,4 @@ std::unique_ptr<BaseRoom> LuxuryRoom::Clone() const
 {
     return std::make_unique<LuxuryRoom>(*this); // Копирование всех полей
 }
+

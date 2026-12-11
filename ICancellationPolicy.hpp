@@ -12,3 +12,4 @@ public:
     // hoursBeforeArrival - за сколько часов до заезда отменяют, nightPrice - цена одной ночи
     [[nodiscard]] virtual double PenaltyFor(int hoursBeforeArrival, double nightPrice) const = 0;
 };
+

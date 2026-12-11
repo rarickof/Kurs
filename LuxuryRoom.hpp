@@ -38,3 +38,4 @@ public:
         return serviceName == "Завтрак" || serviceName == "Парковка";
     }
 };
+
