@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Xml.Linq;
 
 namespace KursVar_2
 {
@@ -72,6 +73,8 @@ namespace KursVar_2
         {
             hotel.RegisterRoom(this);
         }
+
+  
 
         // Заселение гостя: запоминает гостя и меняет статус на "Занят".
         // Бросает ArgumentException (гость не задан), RoomOccupiedException (номер занят),

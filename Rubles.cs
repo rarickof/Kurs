@@ -146,5 +146,21 @@ namespace KursVar_2
             string sign = Kopecks < 0 ? "-" : "";
             return $"{sign}{total / 100},{total % 100:D2} руб.";
         }
+
+        // Разность сумм: сдача = внесено - сумма счёта.
+        // Результат может быть отрицательным — это корректное значение, а не ошибка
+        public static Rubles operator -(Rubles left, Rubles right)
+            => FromKopecks(left.Kopecks - right.Kopecks);
+
+        // Деление суммы на целое число: скидка 10% = bill / 10, счёт поровну на троих.
+        // Бросает ArgumentException при делителе 0
+        public static Rubles operator /(Rubles amount, int divisor)
+        {
+            if (divisor == 0)
+            {
+                throw new ArgumentException("деление суммы на ноль", nameof(divisor));
+            }
+            return FromKopecks(amount.Kopecks / divisor);
+        }
     }
 }
