@@ -6,230 +6,372 @@
 #include "LuxuryRoom.hpp"
 #include "IIncludedServices.hpp"
 #include "Hotel.hpp"
+#include "Rubles.hpp"
+#include "Payment.hpp"
+#include "HotelMath.hpp"
+#include "DiscountCalculator.hpp"
 #include "ICancellationPolicy.hpp"
 #include "CancellationPolicies.hpp"
 #include "Booking.hpp"
-#include "Rubles.hpp"
-#include "HotelMath.hpp"
-#include "RoomCatalog.hpp"
 
+#include <algorithm>
+#include <array>
+#include <clocale>
+#include <functional>
 #include <iostream>
+#include <iterator>
+#include <list>
 #include <memory>
+#include <numeric>
+#include <optional>
+#include <ranges>
+#include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
-#include <stdexcept>
-#include <clocale>
+#include <variant>
+#include <vector>
+
+// Обычная функция: std::function примет и её, а не только лямбду.
+Rubles StaffDiscount(Rubles bill)
+{
+    return bill / 2;   // сотруднику 50%
+}
 
 int main()
 {
     std::setlocale(LC_ALL, "Russian");
 
-
-    // Версии выбирает компилятор по числу и типам аргументов (статический полиморфизм).
-    std::cout << "\n=== 1. Перегрузка функций и методов ===\n";
+    std::cout << "\n=== 1. Контейнеры ===\n";
 
     Hotel hotel{ "Ромашка" };
-    hotel.AddRoom(std::make_unique<EconomyRoom>(101, 2000.0));
-    hotel.AddRoom(std::make_unique<StandardRoom>(201, 5000.0));
+
     hotel.AddRoom(std::make_unique<LuxuryRoom>(301, 10000.0));
+    hotel.AddRoom(std::make_unique<EconomyRoom>(101, 2500.0));
+    hotel.AddRoom(std::make_unique<StandardRoom>(201, 5000.0));
+    hotel.AddRoom(std::make_unique<EconomyRoom>(102, 2000.0));
 
-    auto guest = std::make_shared<Guest>("Иван Иванов", "1234 567890");
-    auto second = std::make_shared<Guest>("Пётр Петров", "9876 543210");
+    // vector<unique_ptr<BaseRoom>>: в одном контейнере объекты родителя и наследников
+    std::cout << "-- vector<unique_ptr<BaseRoom>>: номеров " << hotel.GetRoomCount() << " --\n";
+    hotel.PrintAvailableRooms();
 
-    // CheckInGuestToRoom: разное ЧИСЛО параметров
-    hotel.CheckInGuestToRoom(guest, 201);   // 2 аргумента -> конкретный номер
-    hotel.CheckInGuestToRoom(second);       // 1 аргумент  -> первый свободный (101)
+    // array<ServicePrice, 4>: прайс-лист, размер известен при компиляции и не меняется
+    std::cout << "-- array: прайс-лист --\n";
+    hotel.PrintPriceList();
 
-    guest->WithService("Завтрак").WithService("Парковка").WithService("Прачечная");
+    // list<string>: очередь ожидания — гость может уйти из середины
+    std::cout << "-- list<string>: очередь --\n";
+    hotel.AddToWaitlist("Сидорова");
+    hotel.AddToWaitlist("Петров");
+    hotel.AddToWaitlist("Алексеев");
+    hotel.PrintWaitlist();
+
+    // map<string, Rubles>: долги по фамилии, обход по алфавиту
+    std::cout << "-- map<string, Rubles>: долги --\n";
+    hotel.AddDebt("Петров", Rubles{ 120 });
+    hotel.AddDebt("Иванов", Rubles{ 30 });
+    hotel.AddDebt("Сидорова", Rubles{ 15 });
+    hotel.PrintDebts();
+    std::cout << "Всего долгов: " << hotel.TotalDebt() << "\n";
+
+    // span<const Rubles>: одна функция Total принимает и массив, и вектор, и их часть
+    std::cout << "\n-- span: одно окно на разные хранилища --\n";
+    const std::array<Rubles, 3> deposits{ Rubles{ 1000 }, Rubles{ 3000 }, Rubles{ 10000 } };
+    const std::vector<Rubles> someBills{ Rubles{ 20500 }, Rubles{ 500 } };
+    std::cout << "Total(array): " << Total(deposits) << "\n";
+    std::cout << "Total(vector): " << Total(someBills) << "\n";
+    std::cout << "Total(first(1)): " << Total(std::span{ someBills }.first(1)) << "\n";
+
+
+    std::cout << "\n=== 2. Алгоритмы ===\n";
+
+    // sort + лямбда-правило сравнения; transform — цены в отдельный вектор
+    hotel.SortRoomsByPrice();
+    std::cout << "После sort по цене: ";
+    for (const double price : hotel.CollectPrices())
+    {
+        std::cout << price << " ";
+    }
+    std::cout << "\n";
+
+    // min_element / max_element (второй — с проекцией)
+    std::cout << "min_element: номер " << hotel.FindCheapestRoom()->GetNumber()
+                << ", max_element: номер " << hotel.FindDearestRoom()->GetNumber() << "\n";
+
+    // sort через operator<=> из ЛР 6; copy_if — подборка указателей без владения
+    hotel.SortRoomsByNumber();
+    std::cout << "После sort по номеру: ";
+    for (const BaseRoom* room : hotel.CollectAvailableRooms())
+    {
+        std::cout << room->GetNumber() << " ";
+    }
+    std::cout << "\n";
+
+    // find_if с захватом бюджета по значению
+    std::cout << "find_if (свободный до 3000): номер "
+                << hotel.FindAvailableUnderPrice(3000.0)->GetNumber() << "\n";
+
+    // find + std::erase в списке; list::sort; copy — снимок очереди
+    std::cout << "find: Петров в очереди? " << hotel.IsInWaitlist("Петров") << "\n";
+    hotel.RemoveFromWaitlist("Петров");// std::erase = remove + erase
+
+    std::cout << "после erase: Петров в очереди? " << hotel.IsInWaitlist("Петров")
+                 << ", осталось " << hotel.WaitlistSize() << "\n";
+
+    hotel.SortWaitlist(); // у списка свой sort
+    const std::vector<std::string> archive = hotel.ArchiveWaitlist();   // std::copy
+
+    std::cout << "copy (снимок очереди): ";
+    for (const std::string& name : archive)
+    {
+        std::cout << name << " ";
+    }
+    std::cout << "\n";
+
+    // remove_if + erase: отмена сразу нескольких услуг гостя
+    auto ivanov = std::make_shared<Guest>("Иванов", "1234 567890");
+    auto petrov = std::make_shared<Guest>("Петров", "9876 543210");
+
+    ivanov->WithService("Завтрак").WithService("Парковка").WithService("Прачечная").WithService("Такси");
+    const std::array<std::string, 2> toCancel{ "Парковка", "Такси" };
+
+    std::cout << "remove_if + erase: убрано услуг " << ivanov->CancelServices(toCancel) << "\n";
+    ivanov->PrintInfo();
+
+    // any_of: есть ли номера, ожидающие уборки
+    std::cout << "any_of (нужна уборка)? " << hotel.HasRoomsNeedingCleaning() << "\n";
+    hotel.CheckInGuestToRoom(ivanov, 201);
+    hotel.CheckInGuestToRoom(petrov, 101);
+
+    petrov->RequestService("Прачечная");
     hotel.CheckOutFromRoom(201);
+    hotel.CheckOutFromRoom(101);
+    std::cout << "после выезда any_of (нужна уборка)? " << hotel.HasRoomsNeedingCleaning() << "\n";
 
-    // FormBill: разный ТИП второго параметра (ссылка на номер / число-номер)
-    std::cout << "FormBill(guest, room, 4): " << hotel.FormBill(*guest, hotel.GetRoom(201), 4) << "\n";
-    std::cout << "FormBill(guest, 201, 4):  " << hotel.FormBill(*guest, 201, 4) << "\n";
+    // Счета: accumulate внутри FormBill, sort без правила сравнения (operator<=> у Rubles)
+    hotel.PrintBill(*ivanov, hotel.GetRoom(201), 4);
+    hotel.IssueBill(*ivanov, hotel.GetRoom(201), 4);
+    hotel.IssueBill(*petrov, hotel.GetRoom(101), 2);
+    hotel.SortBills();
 
-    // CancelService: строка -> по названию, число -> по позиции в списке
-    guest->CancelService("Парковка");
-    guest->CancelService(0);
-    guest->PrintInfo();
+    std::cout << "Счета по возрастанию: ";
+    for (const Rubles bill : hotel.GetBills())     // span на вектор счетов
+    {
+        std::cout << bill << " ";
+    }
+    std::cout << "\nTotalBills: " << hotel.TotalBills() << "\n";
 
-    // Перегрузка без номера: свободных номеров не осталось -> исключение
-    auto third = std::make_shared<Guest>("Сидоров А.", "1111 111111");
-    hotel.CheckInGuestToRoom(third);        // займёт 301
+    // erase_if для map: убрать погашенные долги
+    hotel.PayDebt("Иванов", Rubles{ 30 });
+    std::cout << "erase_if (погашенные долги): убрано записей " << hotel.ClearPaidDebts() << "\n";
+    hotel.PrintDebts();
+
+
+    std::cout << "\n=== 3. std::variant: способы оплаты ===\n";
+    hotel.AddPayment(CashPayment{ Rubles{ 20500 }, Rubles{ 21000 } });
+    hotel.AddPayment(CardPayment{ Rubles{ 500 }, "4421" });
+    hotel.AddPayment(WriteOff{ "компенсация за неудобства" });
+
+    hotel.PrintPayments();// visit + Overloaded: по лямбде на вариант
+    std::cout << "Всего денег (списание не считается): " << hotel.TotalPaid() << "\n";
+
+    CardPayment card{};
+    if (hotel.FindCardPayment(card))
+    {
+        std::cout << "Первая оплата картой: *" << card.lastDigits << "\n";
+    }
+    else
+    {
+        std::cout << "Оплат картой не было\n";
+    }
+
+    // get_if — указатель или nullptr; get — ссылка или исключение
+    Payment payment = CardPayment{ Rubles{ 500 }, "4421" };
+    std::cout << "get_if<CardPayment>: " << (std::get_if<CardPayment>(&payment) != nullptr) << "\n";
+    std::cout << "get_if<CashPayment>: " << (std::get_if<CashPayment>(&payment) != nullptr) << "\n";
     try
     {
-        auto fourth = std::make_shared<Guest>("Алексеев Б.", "2222 222222");
-        hotel.CheckInGuestToRoom(fourth);
+        const CashPayment& cash = std::get<CashPayment>(payment);
     }
-    catch (const NoAvailableRoom& error)
+    catch (const std::bad_variant_access& error)
     {
-        std::cout << "перехвачено: " << error.what() << " — гость поставлен в очередь\n";
+        std::cout << "перехвачено: bad_variant_access — в variant лежит CardPayment\n";
     }
 
-
-    std::cout << "\n=== 2. Перегрузка операторов ===\n";
-
-    // Арифметика денег: + и +=, * и *= (составные — методы, бинарные — свободные функции)
-    const Rubles nightPrice{ 5000 };
-    const Rubles laundry{ 500 };
-    Rubles bill = nightPrice * 4 + laundry;
-    std::cout << "5000 * 4 + 500 = " << bill << "\n";
-
-    bill += Rubles{ 0, 99 };
-    std::cout << "после += 0,99: " << bill << "\n";
-
-    Rubles penalty{ 2500 };
-    penalty *= 2;
-    std::cout << "штраф *= 2: " << penalty << "\n";
-    std::cout << "4 * 5000 = " << (4 * nightPrice) << "\n";   // число слева — симметрия
-
-    // Все шесть сравнений из одного operator<=> = default
-    const Rubles fine{ 10 };
-    const Rubles deposit{ 250, 50 };
-    std::cout << "fine < deposit:  " << (fine < deposit) << "\n";
-    std::cout << "fine == 10 руб:  " << (fine == Rubles{ 10 }) << "\n";
-    std::cout << "fine != deposit: " << (fine != deposit) << "\n";
-    std::cout << "deposit >= fine: " << (deposit >= fine) << "\n";
-
-    // Сравнение номеров по содержимому: == и <=> идут по одному полю (числу-номеру)
-    EconomyRoom roomA{ 111, 2000.0 };
-    EconomyRoom roomB{ 111, 3500.0 };   // цена другая, номер тот же
-    LuxuryRoom  roomC{ 311, 10000.0 };
-    std::cout << "roomA == roomB: " << (roomA == roomB) << "\n";
-    std::cout << "roomA != roomC: " << (roomA != roomC) << "\n";   // != выведен из ==
-    std::cout << "roomA <  roomC: " << (roomA < roomC) << "\n";
-    const BaseRoom& asBase = roomA;
-    std::cout << "asBase == roomB: " << (asBase == roomB) << "\n";
-
-    // Не скомпилируется: explicit запрещает неявное превращение числа в сумму
-    // Rubles total = 10;
-    // Rubles sum = fine + 5;
-
-    std::cout << "\n=== 3. Дружественные функции (operator<<) ===\n";
-
-    // Rubles: operator<< — друг класса, ему нужны закрытые копейки.
-    // Друга объявляет сам класс, поэтому инкапсуляция не нарушается.
-    const Rubles billMoney = Rubles::FromAmount(hotel.FormBill(*guest, 201, 4));
-
-    std::cout << "Счёт в деньгах: " << billMoney << "\n";
-    std::cout << "Штраф: " << penalty << "\n";
-
-    // Иерархия: operator<< — свободная функция, друг не нужен (GetDescription открытый).
-    // Сам оператор не виртуальный, но делегирует виртуальному методу -> позднее связывание.
-    std::unique_ptr<BaseRoom> rooms[3];
-    rooms[0] = std::make_unique<EconomyRoom>(112, 2100.0);
-    rooms[1] = std::make_unique<StandardRoom>(212, 5100.0);
-    rooms[2] = std::make_unique<LuxuryRoom>(312, 11000.0);
-    for (const auto& room : rooms)
-    {
-        std::cout << *room << "\n";
-    }
-
-    const BaseRoom& ref = *rooms[2];
-    std::cout << "Через ссылку на базу: " << ref << "\n";
-
-    std::cout << "\n=== 4. Шаблонная функция Percent ===\n";
-
-    Hotel branch{ "Филиал" };
-    branch.AddRoom(std::make_unique<EconomyRoom>(121, 2000.0));
-    branch.AddRoom(std::make_unique<EconomyRoom>(122, 2000.0));
-    branch.AddRoom(std::make_unique<StandardRoom>(221, 5000.0));
-    branch.AddRoom(std::make_unique<LuxuryRoom>(321, 10000.0));
-
-    auto branchGuest = std::make_shared<Guest>("Кузнецов В.", "4444 444444");
-    branch.CheckInGuestToRoom(branchGuest, 121);
-
-    // Версия Percent<int>: создана отдельная версия кода для int
-    const int occupied = branch.GetRoomCount() - branch.CountAvailable();
-
-    std::cout << "Занято " << occupied << " из " 
-              << branch.GetRoomCount() << ": "
-              << Percent(occupied, branch.GetRoomCount()) << "%\n";
-
-    // Версия Percent<double>: вторая инстанциация того же шаблона
-    const double total = hotel.FormBill(*guest, 201, 4);
-    const double paid = 5000.0;
-    std::cout << "Оплачено " << paid << " из " << total << ": " << Percent(paid, total) << "%\n";
-
-    // Аргументы разных типов: T указан явно, int приводится к double
-    std::cout << "Percent<double>(3, 12.0) = " << Percent<double>(3, 12.0) << "%\n";
-
-    // Нарушение правила: деление на ноль
+    // variant + map: непокрытый остаток счёта уходит в долг
+    const Rubles rest = hotel.SettleBill("Кузнецов", Rubles{ 1000 },
+        CashPayment{ Rubles{ 600 }, Rubles{ 600 } });
+    std::cout << "Остаток в долг: " << rest << "\n";
+    hotel.PrintDebts();
     try
     {
-        std::cout << Percent(1, 0) << "\n";
+        hotel.SettleBill("Сидорова", Rubles{ 100 }, CashPayment{ Rubles{ 100 }, Rubles{ 50 } });
     }
     catch (const std::invalid_argument& error)
     {
         std::cout << "перехвачено: " << error.what() << "\n";
     }
 
-    std::cout << "\n=== 5. Шаблонный класс RoomCatalog<T> ===\n";
+    std::cout << "\n=== 4. Именованные лямбды в алгоритмах ===\n";
+    const std::vector<double> prices = hotel.CollectPrices();
 
-    // Три инстанцирования шаблона: T = EconomyRoom, StandardRoom, BaseRoom
-    RoomCatalog<EconomyRoom> economyCatalog{ "Эконом" };
-    economyCatalog.Add(std::make_unique<EconomyRoom>(131, 2000.0));
-    economyCatalog.Add(std::make_unique<EconomyRoom>(132, 2200.0));
+    const auto isCheap = [](double price) { return price <= 3000.0; };              // условие
+    const auto byDescending = [](double left, double right) { return left > right; }; // правило
+    const auto toRubles = [](double price) { return Rubles::FromAmount(price); };    // преобразование
 
-    RoomCatalog<StandardRoom> standardCatalog{ "Стандарт" };
-    standardCatalog.Add(std::make_unique<StandardRoom>(231, 5000.0));
+    std::cout << "count_if (до 3000): " << std::ranges::count_if(prices, isCheap) << "\n";
 
-    RoomCatalog<BaseRoom> fundCatalog{ "Весь фонд" };
-    fundCatalog.Add(std::make_unique<LuxuryRoom>(331, 10000.0));
-    fundCatalog.Add(std::make_unique<LuxuryRoom>(332, 12000.0));
+    std::vector<double> sorted = prices;
 
-    // operator[] возвращает точный тип T&: методы наследника доступны без dynamic_cast
-    std::cout << "\n economyCatalog[0].GetKind(): " 
-                << economyCatalog[0].GetKind() << "\n";
+    std::ranges::sort(sorted, byDescending);
+    std::cout << "sort по убыванию: ";
+    for (const double price : sorted) { std::cout << price << " "; }
+    std::cout << "\n";
 
-    std::cout << "fundCatalog[0].GetKind(): " 
-                << fundCatalog[0].GetKind() << "\n";
+    std::vector<Rubles> money;
 
-    std::cout << "economyCatalog[0]: " 
-                << economyCatalog[0] << "\n";
+    std::ranges::transform(prices, std::back_inserter(money), toRubles);
+    std::cout << "transform в деньги: ";
+    for (const Rubles amount : money) { std::cout << amount << " "; }
+    std::cout << "\n";
 
-    // Обычные (нешаблонные) методы
-    std::cout << "Каталог \"" << economyCatalog.GetName() 
-              << "\": свободно "
-              << economyCatalog.CountAvailable() 
-              << " из " << economyCatalog.Size() << "\n";
+    // Представления внутри методов отеля: views::filter с захватом [this, &room]
+    hotel.PrintPaidServices(*ivanov, hotel.GetRoom(201));
 
-    // шаблонный метод TakeAll<U>: свой параметр U помимо параметра класса T
-    fundCatalog.TakeAll(economyCatalog);    // U = EconomyRoom
-    fundCatalog.TakeAll(standardCatalog);   // U = StandardRoom
-
-    std::cout << "После TakeAll: фонд=" << fundCatalog.Size()
-                << ", эконом=" << economyCatalog.Size()
-                << ", стандарт=" << standardCatalog.Size() << "\n";
-
-    // Виртуальные методы по-прежнему дают позднее связывание через BaseRoom&
-    auto catalogGuest = std::make_shared<Guest>("Смирнов Д.", "5555 555555");
-    fundCatalog[0].CheckIn(catalogGuest);
-
-    std::cout << "Свободно в фонде: " << fundCatalog.CountAvailable()
-                << " из " << fundCatalog.Size() << "\n";
-
-    for (int i = 0; i < fundCatalog.Size(); ++i)
+    // views::filter | views::transform + ranges::copy
+    std::cout << "Должники больше 100 руб.: ";
+    for (const std::string& name : hotel.CollectDebtorNames(Rubles{ 100 }))
     {
-        std::cout << "  " << fundCatalog[i] << "\n";
+        std::cout << name << " ";
     }
+    std::cout << "\n";
 
-    // ReleaseAt — обычный метод: владение номером уходит вызывающему коду
-    std::unique_ptr<BaseRoom> taken = fundCatalog.ReleaseAt(fundCatalog.Size() - 1);
-    std::cout << "Изъят номер " << taken->GetNumber()
-                << ", осталось " << fundCatalog.Size() << "\n";
+    std::cout << "\n=== 5. Захват по значению и по ссылке ===\n";
+    double budget = 3000.0;
+    const auto fitsByValue = [budget](double price) { return price <= budget; };   // копия
+    const auto fitsByReference = [&budget](double price) { return price <= budget; }; // ссылка
 
-    std::cout << "Доля свободных в фонде: "
-         << Percent(fundCatalog.CountAvailable(), fundCatalog.Size()) << "%\n";
+    std::cout << "Бюджет " << budget << ": по значению "
+        << std::ranges::count_if(prices, fitsByValue) << ", по ссылке "
+        << std::ranges::count_if(prices, fitsByReference) << "\n";
 
-    // Проверка границ индекса
+    budget = 12000.0;   // переменная изменилась после создания лямбд
+    std::cout << "Бюджет " << budget << ": по значению "
+        << std::ranges::count_if(prices, fitsByValue) << " (старый бюджет), по ссылке "
+        << std::ranges::count_if(prices, fitsByReference) << " (новый бюджет)\n";
+
+    // mutable: меняется захваченная копия, внешняя переменная — нет
+    int attempts = 0;
+    auto tryNext = [attempts](std::string_view name) mutable
+        {
+            ++attempts;
+            std::cout << "  попытка " << attempts << " для " << name << "\n";
+        };
+
+    tryNext("Иванов");
+    tryNext("Иванов");
+    std::cout << "Снаружи attempts = " << attempts << "\n";
+
+    // [this] в методе класса: лямбда читает поле m_debtLimit, порог меняется — результат тоже
+    std::cout << "Порог " << hotel.GetDebtLimit() << ": должников свыше порога "
+                << hotel.CountDebtorsOverLimit() << "\n";
+
+    hotel.SetDebtLimit(Rubles{ 100 });
+    std::cout << "Порог " << hotel.GetDebtLimit() << ": должников свыше порога "
+                << hotel.CountDebtorsOverLimit() << "\n";
+
+    hotel.SetDebtLimit(Rubles{ 500 });
+    std::cout << "Порог " << hotel.GetDebtLimit() << ": должников свыше порога "
+                << hotel.CountDebtorsOverLimit() << "\n";
+
+
+    std::cout << "\n=== 6. std::function в поле ===\n";
+    const Rubles bill{ 20500 };
+
+    DiscountCalculator calculator{ [](Rubles) { return Rubles{}; } };
+    std::cout << "Без скидки: " << calculator.DiscountFor(bill)
+                << " -> " << calculator.TotalFor(bill) << "\n";
+
+    calculator.SetRule([](Rubles amount) { return amount / 10; });
+    std::cout << "Постоянный гость 10%: " << calculator.DiscountFor(bill)
+                << " -> " << calculator.TotalFor(bill) << "\n";
+
+    calculator.SetRule([](Rubles amount) { return std::min(amount / 5, Rubles{ 5000 }); });
+    std::cout << "Промо 20% (<=5000):  " << calculator.DiscountFor(bill)
+                << " -> " << calculator.TotalFor(bill) << "\n";
+
+    std::cout << "Тот же промо, счёт 60500: скидка "
+                << calculator.DiscountFor(Rubles{ 60500 }) << " — сработал потолок\n";
+
+    // Правило с состоянием: процент захвачен по значению (лямбда живёт в поле)
+    const int loyaltyPercent = 15;
+    calculator.SetRule([loyaltyPercent](Rubles amount) { return amount * loyaltyPercent / 100; });
+    std::cout << "Лояльность 15%: " << calculator.DiscountFor(bill) << "\n";
+
+    calculator.SetRule(StaffDiscount);   // обычная функция, не лямбда
+    std::cout << "Сотруднику 50%: " << calculator.DiscountFor(bill) << "\n";
+
     try
     {
-        std::cout << fundCatalog[100].GetNumber() << "\n";
+        std::function<Rubles(Rubles)> empty;
+        std::cout << empty(bill) << "\n";
     }
-    catch (const std::out_of_range& error)
+    catch (const std::bad_function_call& error)
     {
-        std::cout << "перехвачено: " << error.what() << "\n";
+        std::cout << "перехвачено: bad_function_call — правило не задано\n";
     }
+    try
+    {
+        calculator.SetRule(nullptr);
+    }
+    catch (const std::invalid_argument& error)
+    {
+        std::cout << "перехвачено: " << error.what() << " — прежнее правило сохранено: "
+            << calculator.DiscountFor(bill) << "\n";
+    }
+
+    std::cout << "\n=== 7. Обобщённая лямбда ===\n";
+
+    // Параметр auto: operator() инстанцируется на каждый тип контейнера
+    const auto printAll = [](const auto& container)
+        {
+            for (const auto& element : container)
+            {
+                std::cout << element << "; ";
+            }
+            std::cout << "\n";
+        };
+
+    const std::list<std::string> queue{ archive.begin(), archive.end() };
+    std::cout << "list<string>: "; printAll(queue);
+    std::cout << "vector<double>: "; printAll(prices);
+    std::cout << "vector<Rubles>: "; printAll(money);
+
+    // C++20: параметр шаблона назван явно — принимается только вектор
+    const auto printVector = []<typename T>(const std::vector<T>&values)
+    {
+        std::cout << "вектор из " << values.size() << " элем.: ";
+        for (const T& value : values) { std::cout << value << " "; }
+        std::cout << "\n";
+    };
+    printVector(money);
+    printVector(prices);
+
+    const auto average = []<Numeric T>(const std::vector<T>&values) -> double
+    {
+        if (values.empty())
+        {
+            throw std::invalid_argument{ "среднее от пустого вектора" };
+        }
+        return std::accumulate(values.begin(), values.end(), 0.0)
+            / static_cast<double>(values.size());
+    };
+    std::cout << "Средняя цена номера: " << average(prices) << "\n";
+    // average(money); - не скомпилируется: Rubles не удовлетворяет Numeric
+
+    // Обобщённая лямбда в std::visit — внутри Hotel::TotalPaid
+    std::cout << "TotalPaid (обобщённая лямбда в visit): " << hotel.TotalPaid() << "\n";
+
 
     std::cout << "\nСоздано номеров за программу: " << BaseRoom::GetUsedRooms() << "\n";
     std::cout << "=== Конец ===\n";

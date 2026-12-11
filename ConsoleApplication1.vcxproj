@@ -142,6 +142,7 @@
   <ItemGroup>
     <ClCompile Include="BaseRoom.cpp" />
     <ClCompile Include="Booking.cpp" />
+    <ClCompile Include="DiscountCalculator.cpp" />
     <ClCompile Include="EconomyRoom.cpp" />
     <ClCompile Include="LuxuryRoom.cpp" />
     <ClCompile Include="main.cpp" />
@@ -153,6 +154,7 @@
     <ClInclude Include="BaseRoom.hpp" />
     <ClInclude Include="Booking.hpp" />
     <ClInclude Include="CancellationPolicies.hpp" />
+    <ClInclude Include="DiscountCalculator.hpp" />
     <ClInclude Include="DomainExceptions.hpp" />
     <ClInclude Include="EconomyRoom.hpp" />
     <ClInclude Include="Guest.hpp" />
@@ -161,7 +163,7 @@
     <ClInclude Include="ICancellationPolicy.hpp" />
     <ClInclude Include="IIncludedServices.hpp" />
     <ClInclude Include="LuxuryRoom.hpp" />
-    <ClInclude Include="RoomCatalog.hpp" />
+    <ClInclude Include="Payment.hpp" />
     <ClInclude Include="Rubles.hpp" />
     <ClInclude Include="StandardRoom.hpp" />
   </ItemGroup>

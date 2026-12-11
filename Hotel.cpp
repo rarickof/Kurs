@@ -2,98 +2,83 @@
 
 #include "DomainExceptions.hpp"
 
-#include <iostream>
-#include <stdexcept>
+#include "HotelMath.hpp"
 
-// Начальная ёмкость динамического массива.
-const int INITIAL_CAPACITY = 5;
+#include <algorithm>
+#include <iostream>
+#include <iterator>
+#include <ranges>
+#include <stdexcept>
+#include <utility>
+#include <variant>
 
 // Конструктор по умолчанию
 Hotel::Hotel()
-    : m_name("Без названия"),
-    m_rooms(std::make_unique<std::unique_ptr<BaseRoom>[]>(INITIAL_CAPACITY)),
-    m_roomsCount(0),
-    m_roomsCapacity(INITIAL_CAPACITY) {}
+    : m_name{ "Без названия" }
+{}
 
 // Конструктор с параметрами
+
 Hotel::Hotel(const std::string& name)
     : m_name{ name }
-    , m_rooms{ std::make_unique<std::unique_ptr<BaseRoom>[]>(INITIAL_CAPACITY) }
-    , m_roomsCount{ 0 }
-    , m_roomsCapacity{ INITIAL_CAPACITY }
 {
-    // Правило: название не может быть пустым
     if (name.empty())
     {
         throw InvalidHotelData{};
     }
 }
-
-// Копирующий конструктор (глубокое копирование)
-Hotel::Hotel(const Hotel& other)
-    : m_name{ other.m_name }
-    , m_rooms{ std::make_unique<std::unique_ptr<BaseRoom>[]>(other.m_roomsCapacity) }
-    , m_roomsCount{ other.m_roomsCount }
-    , m_roomsCapacity{ other.m_roomsCapacity }
+// Глубокая копия номеров: vector<unique_ptr> нельзя скопировать, поэтому каждый номер
+// клонируется через виртуальный Clone(). Ручного цикла нет — std::ranges::transform
+std::vector<std::unique_ptr<BaseRoom>> Hotel::CloneRooms(
+    const std::vector<std::unique_ptr<BaseRoom>>& rooms)
 {
-    for (int i = 0; i < m_roomsCount; ++i)
-    {
-        m_rooms[i] = other.m_rooms[i]->Clone();
-    }
+    std::vector<std::unique_ptr<BaseRoom>> copy;
+    std::ranges::transform
+    (rooms, std::back_inserter(copy),[](const std::unique_ptr<BaseRoom>& room)
+        {
+            return room->Clone();   // виртуальный метод: копия настоящего типа номера
+        }
+    );
+    return copy;
 }
 
-// Оператор присваивания a = b
+// Копирующий конструктор: копируются номера (Clone) и ВСЕ остальные поля.
+// Исправлено: раньше терялись журнал оплат m_payments и порог долга m_debtLimit
+Hotel::Hotel(const Hotel& other)
+    : m_name{ other.m_name }
+    , m_rooms{ CloneRooms(other.m_rooms) }
+    , m_waitlist{ other.m_waitlist }
+    , m_debts{ other.m_debts }
+    , m_bills{ other.m_bills }
+    , m_payments{ other.m_payments }
+    , m_debtLimit{ other.m_debtLimit }
+{}
+
+// Присваивание через копию: если клонирование бросит исключение, this останется прежним
+// (строгая гарантия), а перемещение не бросает
 Hotel& Hotel::operator=(const Hotel& other)
 {
-    // Защита от самоприсваивания
-    if (this == &other)
+    if (this != &other)
     {
-        return *this;
+        Hotel copy{ other };
+        *this = std::move(copy);
     }
-
-    // Копии номеров готовятся в новом массиве до изменения this:
-    // если Clone() бросит исключение, отель останется прежним (строгая гарантия)
-    auto newRooms = std::make_unique<std::unique_ptr<BaseRoom>[]>(other.m_roomsCapacity);
-    for (int i = 0; i < other.m_roomsCount; ++i)
-    {
-        newRooms[i] = other.m_rooms[i]->Clone();
-    }
-
-    m_name = other.m_name;
-    m_rooms = std::move(newRooms);
-    m_roomsCount = other.m_roomsCount;
-    m_roomsCapacity = other.m_roomsCapacity;
-
     return *this;
 }
 
-// Увеличение ёмкости массива
-void Hotel::ResizeArray()
-{
-    const int newCapacity = m_roomsCapacity * 2;
-    auto newArray = std::make_unique<std::unique_ptr<BaseRoom>[]>(newCapacity);
-
-    // Исправлено: номера не клонируются, а перекладываются (перемещение unique_ptr не бросает)
-    for (int i = 0; i < m_roomsCount; ++i)
-    {
-        newArray[i] = std::move(m_rooms[i]);
-    }
-
-    m_rooms = std::move(newArray);
-    m_roomsCapacity = newCapacity;
-}
+/*=============Номера================*/
 
 // Вспомогательный метод: поиск номера, nullptr если не найден
 BaseRoom* Hotel::FindRoomOrNull(int roomNumber) const
 {
-    for (int i = 0; i < m_roomsCount; ++i)
-    {
-        if (m_rooms[i]->GetNumber() == roomNumber)
+    // ЛР7: std::find_if вместо ручного цикла. Лямбда захватывает roomNumber по значению
+    const auto found = std::ranges::find_if
+    (m_rooms,[roomNumber](const std::unique_ptr<BaseRoom>& room)
         {
-            return m_rooms[i].get();//.get() возращает указатель на адрес объекта
+            return room->GetNumber() == roomNumber;
         }
-    }
-    return nullptr;
+    );
+    return found == m_rooms.end() ? nullptr : found->get();
 }
 
 // Вспомогательный метод: есть ли номер с таким числом
@@ -112,32 +97,22 @@ BaseRoom& Hotel::FindRoom(int roomNumber)
     throw RoomNotFound{ roomNumber };
 }
 
-/*===============================================================================================*/
+/*=============Номерной фонд================*/
 
 /// Добавление номера
 void Hotel::AddRoom(std::unique_ptr<BaseRoom> room)
 {
-    // Все проверки - до изменения отеля (строгая гарантия)
     if (!room)
     {
-        throw std::invalid_argument(" Нельзя добавить в отель пустой номер");
+        throw std::invalid_argument("нельзя добавить в отель пустой номер");
     }
-
-    const int roomNumber = room->GetNumber();
-
+    const int roomNumber = room->GetNumber();   // запоминаем до std::move: потом room пуст
     if (RoomExists(roomNumber))
     {
         throw DuplicateRoom{ roomNumber };
     }
 
-    // Если массив заполнен - расширение
-    if (m_roomsCount >= m_roomsCapacity)
-    {
-        ResizeArray();
-    }
-
-    m_rooms[m_roomsCount] = std::move(room);
-    ++m_roomsCount;
+    m_rooms.push_back(std::move(room));
     std::cout << " Номер " << roomNumber << " добавлен в отель \"" << m_name << "\".\n";
 }
 
@@ -145,47 +120,42 @@ void Hotel::AddRoom(std::unique_ptr<BaseRoom> room)
 void Hotel::PrintAvailableRooms() const
 {
     std::cout << "=== Свободные номера в отеле \"" << m_name << "\" ===\n";
-    bool found = false;
 
-    for (int i = 0; i < m_roomsCount; ++i)
-    {
-        if (m_rooms[i]->IsAvailable())
-        {
-            std::cout << "  " << m_rooms[i]->GetDescription() << "\n";
-            found = true;
-        }
-    }
-
-    // "Свободных нет" - обычный результат, а не ошибка, поэтому исключения здесь нет
-    if (!found)
+    // Любой свободный есть? Если нет - печатать нечего
+    const auto isAvailable = [](const std::unique_ptr<BaseRoom>& room) 
+        { return room->IsAvailable();};
+    if (!std::ranges::any_of(m_rooms, isAvailable))
     {
         std::cout << "Свободных номеров нет.\n";
+    }
+
+    // Представление: номера отбираются при обходе, ничего не копируется.
+    // operator<< (ЛР 6) через ссылку на BaseRoom печатает описание настоящего типа
+    for (const auto& room : m_rooms | std::views::filter(isAvailable))
+    {
+        std::cout << "  " << *room << "\n";
     }
     std::cout << "=========================================\n";
 }
 
-// ЛР6 версия 1 перегрузки: заселение в номер с заданным числом
+// версия 1 перегрузки: заселение в номер с заданным числом
 void Hotel::CheckInGuestToRoom(std::shared_ptr<Guest> guest, int roomNumber)
 {
     // Если номера нет - FindRoom бросит RoomNotFound; исключения CheckIn летят дальше
     FindRoom(roomNumber).CheckIn(guest);
 }
 
-
-// ЛР6 версия 2 перегрузки: номер не задан - берётся первый свободный
+// версия 2 перегрузки: номер не задан - берётся первый свободный
 void Hotel::CheckInGuestToRoom(std::shared_ptr<Guest> guest)
 {
-    for (int i = 0; i < m_roomsCount; ++i)
+    const auto found = std::ranges::find_if(m_rooms,
+        [](const std::unique_ptr<BaseRoom>& room) { return room->IsAvailable(); });
+    if (found == m_rooms.end())
     {
-        if (m_rooms[i]->IsAvailable())
-        {
-            m_rooms[i]->CheckIn(guest);   // исключения CheckIn летят дальше к вызывающему коду
-            return;
-        }
+        // Заселить некуда: нарушение правила, а не обычный результат поиска
+        throw NoAvailableRoom{ m_name };
     }
-    // Заселить некуда: гость пришёл, а места нет - нарушение правила, а не обычный результат
-    // поиска (в отличие от PrintAvailableRooms, где «свободных нет» - обычный ответ)
-    throw NoAvailableRoom{ m_name };
+    (*found)->CheckIn(guest);   // итератор используется сразу, пока вектор не менялся
 }
 
 // Выселение гостя
@@ -203,110 +173,485 @@ const BaseRoom& Hotel::GetRoom(int roomNumber) const
     }
     throw RoomNotFound{ roomNumber };
 }
-/*===============================================================================================*/
 
-double Hotel::BaseServicePrice(std::string_view serviceName) {
-    struct Entry 
-    { 
-        std::string_view name; 
-        double price; 
-    };
-
-    // массив инициализируется один раз, его нельзя изменить
-    static constexpr Entry catalog[] = 
-    {
-        {"Завтрак", 300.0}, 
-        {"Парковка", 200.0},
-        {"Прачечная", 500.0}, 
-        {"Такси", 700.0}
-    };
-
-    // перебор всех элементов catalog
-    for (const auto& services : catalog) 
-    {
-        if (services.name == serviceName) // совпадение запрошенной услуги с записью каталога
-        {
-            return services.price; //Возврат цены
-        }
-    }
-    // Если услуга не найдена, создаётся исключение (throw).
-    throw UnknownService{ serviceName };
+int Hotel::CountAvailable() const
+{
+    // ЛР7: count_if вместо ручного счётчика
+    return static_cast<int>(std::ranges::count_if
+    (m_rooms,[](const std::unique_ptr<BaseRoom>& room) 
+        { return room->IsAvailable(); }
+    )
+        );
 }
 
-// Работа через интерфейс: класс номера неизвестен, известен только контракт
-double Hotel::PriceUnderTariff(const IIncludedServices& tariff, std::string_view serviceName)
+void Hotel::SortRoomsByPrice()
 {
-    if (tariff.IncludesService(serviceName))
-    {
-        return 0.0; // услуга входит в тариф - платить не нужно
-    }
-    return BaseServicePrice(serviceName); // иначе цена по прайс-листу
+    // Правило сравнения отвечает на вопрос «левый строго меньше правого?»: знак <, а не <=
+    std::ranges::sort
+    (m_rooms, [](const std::unique_ptr<BaseRoom>& left, const std::unique_ptr<BaseRoom>& right)
+        { return left->GetPricePerNight() < right->GetPricePerNight();}
+    );
 }
 
-// Проверка типа во время выполнения
-double Hotel::ServicePriceFor(const BaseRoom& room, std::string_view serviceName) const
+void Hotel::SortRoomsByNumber()
 {
-    // dynamic_cast - безопасное приведение типов во время работы программы. Он проверяет по
-    // настоящему типу объекта, реализует ли номер интерфейс IIncludedServices.
-    if (const auto* tariff = dynamic_cast<const IIncludedServices*>(&room))
-    {
-        return PriceUnderTariff(*tariff, serviceName);
-    }
-    return BaseServicePrice(serviceName); // тарифа с услугами нет - цена отеля по прайс-листу
+    std::ranges::sort
+    (m_rooms, [](const std::unique_ptr<BaseRoom>& left, const std::unique_ptr<BaseRoom>& right)
+        { return *left < *right;} 
+    );
 }
 
-// ЛР6 версия 1 перегрузки: полная стоимость проживания с услугами, номер передан объектом
-double Hotel::FormBill(const Guest& guest, const BaseRoom& room, int nights) const
+const BaseRoom* Hotel::FindCheapestRoom() const
 {
-    // Стоимость проживания зависит от категории номера (виртуальный метод, позднее связывание)
-    double sum = room.CalculateCost(nights);
-    for (int i = 0; i < guest.GetServicesCount(); ++i)
+    const auto found = std::ranges::min_element
+    (m_rooms,[](const std::unique_ptr<BaseRoom>& left, const std::unique_ptr<BaseRoom>& right)
+        { return left->GetPricePerNight() < right->GetPricePerNight();}
+    );
+
+    return found == m_rooms.end() ? nullptr : found->get();
+}
+
+const BaseRoom* Hotel::FindDearestRoom() const
+{
+    // Вместо правила сравнения - проекция: по какому полю сравнивать (пустое {} - обычное <)
+    const auto found = std::ranges::max_element
+    (m_rooms, {}, [](const std::unique_ptr<BaseRoom>& room) 
+        { return room->GetPricePerNight(); }
+    );
+
+    return found == m_rooms.end() ? nullptr : found->get();
+}
+
+const BaseRoom* Hotel::FindAvailableUnderPrice(double budget) const
+{
+    // budget захвачен по значению: лямбда использует копию на момент создания
+    const auto found = std::ranges::find_if
+    (m_rooms, [budget](const std::unique_ptr<BaseRoom>& room)
+        { return room->IsAvailable() && room->GetPricePerNight() <= budget;}
+    );
+
+    return found == m_rooms.end() ? nullptr : found->get();
+}
+
+std::vector<const BaseRoom*> Hotel::CollectAvailableRooms() const
+{
+    std::vector<const BaseRoom*> selection;
+
+    const auto pointers = m_rooms
+        | std::views::transform 
+            ([](const std::unique_ptr<BaseRoom>& room) { return room.get(); });
+
+    // copy_if копирует обычные указатели: unique_ptr не копируется
+    std::ranges::copy_if
+    (pointers, std::back_inserter(selection), [](const BaseRoom* room) 
+        { return room->IsAvailable(); }
+    );
+    return selection;
+}
+
+std::vector<double> Hotel::CollectPrices() const
+{
+    std::vector<double> prices;
+
+    std::ranges::transform
+    (m_rooms, std::back_inserter(prices), [](const std::unique_ptr<BaseRoom>& room) 
+        { return room->GetPricePerNight(); }
+    );
+
+    return prices;
+}
+
+bool Hotel::HasRoomsNeedingCleaning() const
+{
+    return std::ranges::any_of
+    (m_rooms, [](const std::unique_ptr<BaseRoom>& room)
+        { return room->GetStatus() == "Требуется уборка";}
+    );
+}
+
+/*=============ЛР7: очередь ожидания (std::list)================*/
+
+void Hotel::AddToWaitlist(std::string_view guestName)
+{
+    if (guestName.empty())
     {
-        sum += ServicePriceFor(room, guest.GetService(i));
+        throw std::invalid_argument("имя гостя в очереди не может быть пустым");
+    }
+    m_waitlist.push_back(std::string{ guestName });   // в конец очереди
+    std::cout << " Гость " << guestName << " поставлен в очередь отеля \"" << m_name << "\".\n";
+}
+
+bool Hotel::RemoveFromWaitlist(std::string_view guestName)
+{
+    // std::erase = remove + erase одной функцией; возвращает число удалённых
+    const auto removed = std::erase(m_waitlist, std::string{ guestName });
+    if (removed > 0)
+    {
+        std::cout << " Гость " << guestName << " удалён из очереди.\n";
+    }
+    return removed > 0;
+}
+
+bool Hotel::IsInWaitlist(std::string_view guestName) const
+{
+    // std::find ищет элемент, равный заданному (через operator==), в отличие от find_if с условием
+    return std::ranges::find(m_waitlist, std::string{ guestName }) != m_waitlist.end();
+}
+
+void Hotel::PrintWaitlist() const
+{
+    std::cout << "=== Очередь ожидания в отеле \"" << m_name << "\" ===\n";
+    if (m_waitlist.empty())
+    {
+        std::cout << "Очередь пуста.\n";
+    }
+    for (const std::string& guestName : m_waitlist)
+    {
+        std::cout << "  " << guestName << "\n";
+    }
+    std::cout << "=========================================\n";
+}
+
+int Hotel::WaitlistSize() const
+{
+    return static_cast<int>(m_waitlist.size());
+}
+
+void Hotel::SortWaitlist()
+{
+    m_waitlist.sort();
+}
+
+std::vector<std::string> Hotel::ArchiveWaitlist() const
+{
+    std::vector<std::string> archive;
+
+    std::ranges::copy(m_waitlist, std::back_inserter(archive));
+    return archive;
+}
+
+/*=============Долги гостей================*/
+
+void Hotel::AddDebt(std::string_view guestName, Rubles amount)
+{
+    if (guestName.empty())
+    {
+        throw std::invalid_argument("имя должника не может быть пустым");
+    }
+    // operator[] у map создаёт запись, если ключа нет (Rubles{} = 0), затем прибавляет сумму
+    m_debts[std::string{ guestName }] += amount;
+}
+
+void Hotel::PayDebt(std::string_view guestName, Rubles amount)
+{
+    const auto found = m_debts.find(std::string{ guestName });
+    if (found == m_debts.end())
+    {
+        throw std::invalid_argument("у гостя " + std::string{ guestName } + " нет долга");
+    }
+    // Проверка до изменения: при ошибке долг остаётся прежним
+    if (amount > found->second)
+    {
+        throw std::invalid_argument("сумма платежа больше долга гостя " + std::string{ guestName });
+    }
+    found->second = found->second - amount;   // итератор используется сразу, map не менялся
+}
+
+Rubles Hotel::DebtOf(std::string_view guestName) const
+{
+    // find, а не operator[]: чтение не должно создавать запись
+    const auto found = m_debts.find(std::string{ guestName });
+    return found == m_debts.end() ? Rubles{} : found->second;
+}
+
+Rubles Hotel::TotalDebt() const
+{
+    // Обход map с суммированием. Подходящего алгоритма суммирования в списке ЛР7 нет,
+    // поэтому обычный for — как в Total из памятки (§1.4)
+    Rubles sum{};
+    for (const auto& entry : m_debts)
+    {
+        sum += entry.second;
     }
     return sum;
 }
 
-
-// ЛР6 версия 2 перегрузки: номер задан числом. Находит номер и передаёт работу версии 1
-// (правило расчёта записано в одном месте). Вызов FormBill(guest, 201, 4) выбирает эту версию,
-// потому что 201 - это int, а FormBill(guest, room, 4) - версию 1: по типу второго аргумента
-double Hotel::FormBill(const Guest& guest, int roomNumber, int nights) const
+void Hotel::PrintDebts() const
 {
-    return FormBill(guest, GetRoom(roomNumber), nights);   // GetRoom бросит RoomNotFound
+    std::cout << "=== Долги гостей отеля \"" << m_name << "\" ===\n";
+    if (m_debts.empty())
+    {
+        std::cout << "Долгов нет.\n";
+    }
+    for (const auto& [guestName, debt] : m_debts)   // структурное связывание; обход по алфавиту
+    {
+        std::cout << "  " << guestName << ": " << debt << "\n";
+    }
+    std::cout << "=========================================\n";
 }
 
-// Печать счёта
+int Hotel::ClearPaidDebts()
+{
+    return static_cast<int>(std::erase_if
+    (m_debts, [](const auto& entry) 
+        { return entry.second == Rubles{}; }
+    )
+        );
+}
+
+int Hotel::CountDebtorsOverLimit() const
+{
+    // [this] захватывает указатель на текущий отель: лямбда читает его поле m_debtLimit.
+    // Лямбда живёт только внутри этого вызова, то есть не дольше объекта
+    return static_cast<int>
+        (std::ranges::count_if (m_debts,[this](const auto& entry)
+        { return entry.second > m_debtLimit;})   // this->m_debtLimit
+        );
+}
+
+void Hotel::SetDebtLimit(Rubles limit)
+{
+    m_debtLimit = limit;
+}
+
+Rubles Hotel::GetDebtLimit() const
+{
+    return m_debtLimit;
+}
+
+std::vector<std::string> Hotel::CollectDebtorNames(Rubles limit) const
+{
+    // limit захвачен по значению. Представление ленивое: фильтр и преобразование
+    // выполняются во время копирования в вектор
+    auto debtors = m_debts
+        // first — ключ, second — значение контейнера map
+        | std::views::filter([limit](const auto& entry) { return entry.second > limit; })
+        | std::views::transform([](const auto& entry) { return entry.first; });
+
+    std::vector<std::string> names;
+    std::ranges::copy(debtors, std::back_inserter(names));
+    return names;
+}
+
+/*=============Прайс-лист, счета, оплата=============*/
+
+void Hotel::PrintPriceList() const
+{
+    std::cout << "=== Прайс-лист услуг отеля \"" << m_name << "\" ===\n";
+    for (const ServicePrice& entry : SERVICE_PRICES)
+    {
+        std::cout << "  " << entry.name << ": " << entry.price << "\n";
+    }
+    std::cout << "=========================================\n";
+}
+
+double Hotel::BaseServicePrice(std::string_view serviceName)
+{
+    const auto found = std::ranges::find_if(SERVICE_PRICES,
+        [serviceName](const ServicePrice& entry) { return entry.name == serviceName; });
+    if (found == SERVICE_PRICES.end())
+    {
+        throw UnknownService{ serviceName };
+    }
+    return found->price;
+}
+
+double Hotel::PriceUnderTariff(const IIncludedServices& tariff, std::string_view serviceName)
+{
+    if (tariff.IncludesService(serviceName))
+    {
+        return 0.0;
+    }
+    return BaseServicePrice(serviceName);
+}
+
+double Hotel::ServicePriceFor(const BaseRoom& room, std::string_view serviceName) const
+{
+    if (const auto* tariff = dynamic_cast<const IIncludedServices*>(&room))
+    {
+        return PriceUnderTariff(*tariff, serviceName);
+    }
+    return BaseServicePrice(serviceName);
+}
+
+double Hotel::FormBill(const Guest& guest, const BaseRoom& room, int nights) const
+{
+    // Стоимость проживания - начальное значение суммы (виртуальный CalculateCost, ЛР 5)
+    double sum = room.CalculateCost(nights);
+    // Обход вектора услуг гостя: суммирования в списке алгоритмов ЛР7 нет
+    for (const std::string& service : guest.GetServices())
+    {
+        sum += ServicePriceFor(room, service);
+    }
+    return sum;
+}
+
+double Hotel::FormBill(const Guest& guest, int roomNumber, int nights) const
+{
+    return FormBill(guest, GetRoom(roomNumber), nights);
+}
+
 void Hotel::PrintBill(const Guest& guest, const BaseRoom& room, int nights) const
 {
-    // Итог считается до любого вывода: если счёт сформировать нельзя
-    // (MinStayViolation, UnknownService), исключение вылетает раньше печати, и на экране
-    // не остаётся наполовину напечатанного счёта
+    // Итог считается ДО печати: если счёт сформировать нельзя, на экране не останется обрывка
     const double total = FormBill(guest, room, nights);
 
     std::cout << "--- Счёт: номер " << room.GetNumber() << ", " << nights << " ноч. ---\n";
     std::cout << "  Проживание: " << room.CalculateCost(nights) << "\n";
-    for (int i = 0; i < guest.GetServicesCount(); ++i)
+    for (const std::string& service : guest.GetServices())
     {
-        const std::string service = guest.GetService(i);
         std::cout << "  " << service << ": " << ServicePriceFor(room, service) << "\n";
     }
     std::cout << "  Итого: " << total << "\n";
 }
 
-// ЛР6: сколько номеров свободно. Считает номера, для которых IsAvailable() истинно
-int Hotel::CountAvailable() const
+void Hotel::PrintPaidServices(const Guest& guest, const BaseRoom& room) const
 {
-    int count = 0;
-    for (int i = 0; i < m_roomsCount; ++i)
+    // Лямбда захватывает this (для ServicePriceFor) и room по ссылке. Представление смотрит
+    // на вектор услуг гостя и используется сразу, пока гость не менялся
+    auto paid = guest.GetServices()
+        | std::views::filter([this, &room](const std::string& service)
+            {
+                return ServicePriceFor(room, service) > 0.0;
+            });
+
+    std::cout << "=== Услуги гостя " << guest.GetName()
+                << ", не входящие в тариф номера " << room.GetNumber() << " ===\n";
+
+    for (const std::string& service : paid)
     {
-        if (m_rooms[i]->IsAvailable())
-        {
-            ++count;
-        }
+        std::cout << "  " << service << ": " << ServicePriceFor(room, service) << "\n";
     }
-    return count;
+    std::cout << "=========================================\n";
 }
+
+Rubles Hotel::IssueBill(const Guest& guest, const BaseRoom& room, int nights)
+{
+    // Цены в проекте double (ЛР 2-5), деньги - Rubles (ЛР 6): FromAmount округляет до копеек
+    const Rubles bill = Rubles::FromAmount(FormBill(guest, room, nights));
+    m_bills.push_back(bill);
+    return bill;
+}
+
+Rubles Hotel::TotalBills() const
+{
+    return Total(m_bills);   // span создаётся из вектора неявно
+}
+
+void Hotel::SortBills()
+{
+    std::ranges::sort(m_bills);   // без правила сравнения sort использует operator<=> у Rubles
+}
+
+std::span<const Rubles> Hotel::GetBills() const
+{
+    return m_bills;
+}
+
+void Hotel::AddPayment(Payment payment)
+{
+    m_payments.push_back(std::move(payment));
+}
+
+void Hotel::PrintPayments() const
+{
+    std::cout << "=== Оплаты счетов в отеле \"" << m_name << "\" ===\n";
+    if (m_payments.empty())
+    {
+        std::cout << "Оплат нет.\n";
+    }
+
+    for (const Payment& payment : m_payments)
+    {
+        // Overloaded собирает три лямбды в один объект: visit выбирает лямбду по типу,
+        // который сейчас хранится в variant
+        std::visit(Overloaded{
+            [](const CashPayment& cash)
+            {
+                std::cout << "  наличными " << cash.amount
+                          << ", внесено " << cash.given
+                          << ", сдача " << (cash.given - cash.amount) << "\n";
+            },
+            [](const CardPayment& card)
+            {
+                std::cout << "  картой *" << card.lastDigits << " " << card.amount << "\n";
+            },
+            [](const WriteOff& writeOff)
+            {
+                std::cout << "  списан: " << writeOff.reason << "\n";
+            },
+            }, payment);
+    }
+    std::cout << "=========================================\n";
+}
+
+Rubles Hotel::TotalPaid() const
+{
+    Rubles paid{};
+    for (const Payment& payment : m_payments)
+    {
+        // Обобщённая лямбда (auto): одна лямбда обрабатывает все варианты.
+        // if constexpr с requires проверяет при компиляции, есть ли у типа поле amount.
+        // У списания поля нет — ветка для него просто не создаётся, сумма не меняется
+        std::visit([&paid](const auto& concrete)
+            {
+                if constexpr (requires { concrete.amount; })
+                {
+                    paid += concrete.amount;
+                }
+            }, payment);
+    }
+    return paid;
+}
+
+bool Hotel::FindCardPayment(CardPayment& result) const
+{
+    // get_if даёт указатель или nullptr — так проверяется, какой вариант лежит в variant
+    const auto found = std::ranges::find_if(m_payments,
+        [](const Payment& payment)
+        {
+            return std::get_if<CardPayment>(&payment) != nullptr;
+        });
+    if (found == m_payments.end())
+    {
+        return false;   // оплат картой не было — обычный результат поиска
+    }
+    // Тип уже проверен, поэтому std::get безопасен. Копия, а не ссылка на элемент вектора
+    result = std::get<CardPayment>(*found);
+    return true;
+}
+
+Rubles Hotel::SettleBill(std::string_view guestName, Rubles bill, Payment payment)
+{
+    // Сколько счёта покрывает оплата - по одной лямбде на каждый вариант. Все лямбды
+    // возвращают Rubles: этого требует visit. [&bill] - захват по ссылке, лямбда не живёт
+    // дольше этой функции
+    const Rubles covered = std::visit(Overloaded{
+        [](const CashPayment& cash)
+        {
+            if (cash.given < cash.amount)
+            {
+                throw std::invalid_argument{ "наличных внесено меньше, чем к оплате" };
+            }
+            return cash.amount;
+        },
+
+        [](const CardPayment& card) { return card.amount; },
+
+        [&bill](const WriteOff&) { return bill; },   // списание закрывает счёт целиком
+
+        }, payment);
+
+    // Всё, что могло бросить исключение, уже выполнено: дальше состояние отеля меняется
+    const Rubles debt = bill - std::min(covered, bill);
+    if (debt > Rubles{})
+    {
+        AddDebt(guestName, debt);
+    }
+    AddPayment(std::move(payment));
+    return debt;
+}
+
 
 /*=============Геттеры================*/
 
@@ -317,5 +662,5 @@ std::string Hotel::GetName() const
 
 int Hotel::GetRoomCount() const
 {
-    return m_roomsCount;
+    return static_cast<int>(m_rooms.size());
 }

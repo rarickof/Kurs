@@ -1,83 +1,61 @@
 ﻿#pragma once
 
 #include <string>
-#include <memory>
+#include <vector>
+#include <span>
 
-//Гость
+// Гость гостиницы: имя, паспорт и список заказанных дополнительных услуг.
 class Guest {
 private:
-    std::string m_name;                                 // Имя гостя
-    std::string m_passport;                             // Паспорт гостя
-    std::unique_ptr<std::string[]> m_requestedServices; // Названия заказанных услуг
-    int m_servicesCount;                                // Сколько услуг сейчас в массиве
-    int m_servicesCapacity;                              // На сколько элементов выделена память
+    std::string m_name;
+    std::string m_passport;
 
-    // ЛР6: общая часть обеих версий CancelService. Убирает услугу с позиции index: сдвигает
-    // следующие элементы влево, уменьшает счётчик и очищает последнюю ячейку.
-    // Индекс не проверяет - это делают вызывающие методы
-    void RemoveServiceAt(int index);
+    // ЛР7: std::vector вместо ручного динамического массива.
+    // Услуги добавляются в конец, их число растёт — vector делает это за O(1)
+    // амортизированно и сам управляет памятью. Поля m_servicesCount, m_servicesCapacity
+    // и метод ResizeArray больше не нужны: size() и push_back() их заменяют.
+    std::vector<std::string> m_requestedServices;
 
     // Проверяет данные гостя. Бросает InvalidGuestData, если имя или паспорт пустые
     static void ValidateData(const std::string& name, const std::string& passport);
-    
-    // Увеличивает ёмкость массива услуг в 2 раза
-    void ResizeArray();
 
 public:
     // Создаёт гостя "Неизвестный" с пустым списком услуг
     Guest();
-
-    // Создаёт гостя с именем и паспортом.
     // Бросает InvalidGuestData вместо создания гостя "по умолчанию"
     Guest(const std::string& name, const std::string& passport);
 
-    // Правило пяти. Копирование глубокое (копируется весь массив услуг).
-    Guest(const Guest& other);
+    // ЛР7: правило нуля вместо правила пяти (ЛР 6).
+    // Раньше был ручной конструктор копирования и operator=, потому что unique_ptr<string[]>
+    // не копируется. Теперь vector<string> копируется глубоко сам, поэтому ни одна из пяти
+    // специальных операций не пишется: компилятор создаёт правильные версии.
 
-    // Оператор присваивания a = b: значения справа копируются в левую переменную
-    Guest& operator=(const Guest& other);
-
-    /*=============Содержательные методы================*/
-
-    // Печатает имя, паспорт и список услуг гостя
     void PrintInfo() const;
 
-    // Добавляет услугу в список гостя; при нехватке места расширяет массив.
-    // Бросает InvalidServiceName (пустое название) и DuplicateService (услуга уже заказана).
-    // Все проверки идут до изменения списка (строгая гарантия)
+    // Бросает InvalidServiceName (пустое название) и DuplicateService (услуга уже заказана)
     void RequestService(const std::string& serviceName);
 
     /*===== ЛР6: перегрузка методов =====*/
-    // Два метода CancelService с одним именем и разными параметрами. Компилятор выбирает версию
-    // при сборке по типу аргумента: CancelService("Завтрак") - версия 1 (строка),
-    // CancelService(0) - версия 2 (число). Это перегрузка, а не переопределение (override из ЛР 5):
-    // там версию выбирает программа во время работы по настоящему типу объекта.
-
-    // Версия 1: отмена услуги по названию. Удаляет услугу из списка, сдвигая остальные влево.
-    // Бросает ServiceNotFound, если такой услуги у гостя нет
+    // Версия 1: по названию. Бросает ServiceNotFound
     void CancelService(const std::string& serviceName);
-
-    // Версия 2: отмена услуги по позиции в списке (позицию можно узнать через GetService).
-    // Бросает std::out_of_range при неверном индексе
+    // Версия 2: по позиции. Бросает std::out_of_range
     void CancelService(int index);
 
+    // Цепочка вызовов через возврат *this
+    Guest& WithService(const std::string& service);
 
-    // Добавляет услугу и возвращает самого гостя (this): можно писать цепочкой
-    // guest.WithService("Завтрак").WithService("Парковка")
-    Guest& WithService(const std::string& service);    
+    // Отмена сразу нескольких услуг. Возвращает, сколько услуг убрано.
+    // Демонстрирует идиому remove_if + erase: сам алгоритм ничего не удаляет
+    int CancelServices(std::span<const std::string> serviceNames);
 
     /*=============Геттеры================*/
-
-    // Имя гостя
     [[nodiscard]] std::string GetName() const;
-
-    // Паспорт гостя
     [[nodiscard]] std::string GetPassport() const;
-
-    // Сколько услуг сейчас в списке
     [[nodiscard]] int GetServicesCount() const;
-
-    // Название услуги по её позиции в списке.
     // Бросает std::out_of_range при неверном индексе
     [[nodiscard]] std::string GetService(int index) const;
+
+    // ЛР7: доступ ко всему списку только для чтения — для алгоритмов и представлений (п. 2)
+    [[nodiscard]] const std::vector<std::string>& GetServices() const;
 };
+

@@ -32,3 +32,4 @@ std::unique_ptr<BaseRoom> StandardRoom::Clone() const
 {
     return std::make_unique<StandardRoom>(*this); // Копирование всех полей
 }
+

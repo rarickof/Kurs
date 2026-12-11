@@ -85,6 +85,14 @@ public:
         return left;
     }
 
+    // Разность сумм: сдача = внесено - сумма счёта.
+    // Выражена через FromKopecks, поэтому результат может быть отрицательным
+    // (гость внёс меньше, чем нужно) — это корректное значение, а не ошибка
+    friend Rubles operator-(Rubles left, Rubles right)
+    {
+        return FromKopecks(left.m_kopecks - right.m_kopecks);
+    }
+
     // Сумма, умноженная на число: price * nights
     friend Rubles operator*(Rubles price, int count)
     {
@@ -96,6 +104,17 @@ public:
     friend Rubles operator*(int count, Rubles price)
     {
         return price * count;
+    }
+
+    // Деление суммы на целое число: скидка 10% = bill / 10, счёт поровну на троих.
+    // Бросает std::invalid_argument при делителе 0
+    friend Rubles operator/(Rubles amount, int divisor)
+    {
+        if (divisor == 0)
+        {
+            throw std::invalid_argument{ "деление суммы на ноль" };
+        }
+        return FromKopecks(amount.m_kopecks / divisor);
     }
 
     // operator<=> ("космический корабль", C++20) с = default сравнивает поля по порядку объявления,

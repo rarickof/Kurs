@@ -1,5 +1,8 @@
 ﻿#pragma once
+#include "Rubles.hpp"
+
 #include <concepts>
+#include <span>
 #include <stdexcept>
 
 // шаблонная функция с ограничением типа концептом.
@@ -32,7 +35,19 @@ template<Numeric T>
     return 100.0 * static_cast<double>(part) / static_cast<double>(whole);
 }
 
-// Недопустимые вызовы (не компилируются - ограничение Numeric не выполнено):
-//   Percent(std::string{ "3" }, std::string{ "12" });   // строка - не число
-//   Percent(Rubles{ 3 }, Rubles{ 12 });                 // сумма - значимый тип, но не число
-//   Percent(3, 12.0);                                   // T выводится как int и как double сразу:
+
+// ЛР7: сумма денег из любого непрерывного хранилища: вектора, массива или их части.
+// std::span - «окно» на чужие элементы, лежащие подряд: он ничего не копирует и ничем не владеет.
+// Окно не должно жить дольше контейнера, на который смотрит. Со std::list не работает.
+// Суммирование — обычный обход: подходящего алгоритма суммирования в списке ЛР7 нет,
+// а std::accumulate в памятке не показан.
+[[nodiscard]] inline Rubles Total(std::span<const Rubles> amounts)
+{
+    Rubles sum{};
+    for (const Rubles amount : amounts)
+    {
+        sum += amount;   // operator+= у Rubles (ЛР 6)
+    }
+    return sum;
+}
+
