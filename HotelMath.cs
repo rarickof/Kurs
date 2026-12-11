@@ -1,23 +1,12 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 
 namespace KursVar_2
 {
-    // ЛР6 обобщённый метод с ограничением типа (аналог шаблонной функции Percent из C++).
-    // static class: класс только для функций, объекты не создаются.
     public static class HotelMath
     {
-        // Какую долю part составляет от whole, в процентах: Percent(3, 12) - это 25.
-        // Например, доля занятых номеров: Percent(занято, всего_номеров).
-
-        // Бросает ArgumentException, если whole равно 0 (деление на ноль).
-
-        // Недопустимые вызовы (не компилируются - ограничение INumber<T> не выполнено):
-        //   HotelMath.Percent("3", "12");                  // string - не число
-        //   HotelMath.Percent(new Rubles(3), new Rubles(12));  // сумма - значимый тип, но не число
-
-        // В отличие от C++, вызов Percent(3, 12.0) скомпилируется: C# при выводе типа выбирает double,
-        // потому что int неявно приводится к double.
+        // ЛР6: обобщённый метод с ограничением (аналог шаблонной функции Percent)
         public static double Percent<T>(T part, T whole) where T : INumber<T>
         {
             if (whole == T.Zero)
@@ -27,16 +16,35 @@ namespace KursVar_2
             return 100.0 * double.CreateChecked(part) / double.CreateChecked(whole);
         }
 
-        // ЛР6, аналог friend: функция внеструктуры Rubles читает её internal-свойство Kopecks.
-
+        // ЛР6, аналог friend: функция вне структуры читает её internal-свойство Kopecks
         public static string FormatReceipt(Rubles amount)
-        {
-            return $"К оплате: {amount.Kopecks / 100} руб. {amount.Kopecks % 100:D2} коп.";
-        }
-        // В C++ закрытые копейки читала дружественная функция operator<<, и больше никто.
+            => $"К оплате: {amount.Kopecks / 100} руб. {amount.Kopecks % 100:D2} коп.";
 
-        // Разница: friend открывает закрытые члены одной функции (или одного класса), которую класс
-        // выбрал сам. internal открывает член всем классам сборки сразу: любой класс проекта может
-        // прочитать Kopecks, но внешняя сборка - нет.
+        // ЛР7: сумма денег из любого непрерывного хранилища — массива или его части.
+        // ReadOnlySpan<Rubles> — аналог std::span<const Rubles>: «окно» на чужие элементы,
+        // ничего не копирует и ничем не владеет; не должно жить дольше источника.
+        // С LinkedList не работает: элементы списка не лежат подряд.
+        // Суммирование — обычный обход: подходящего алгоритма в списке памятки нет
+        public static Rubles Total(ReadOnlySpan<Rubles> amounts)
+        {
+            Rubles sum = new Rubles();
+            foreach (Rubles amount in amounts)
+            {
+                sum += amount;   // компилятор разворачивает в sum = sum + amount
+            }
+            return sum;
+        }
+
+        // ЛР7: обобщённых лямбд в C# нет (у лямбды один конкретный тип параметра).
+        // Замена — обобщённый метод: один текст на все типы элементов.
+        // Аналог обобщённой лямбды [](const auto& container) из C++
+        public static void PrintAll<T>(IEnumerable<T> items)
+        {
+            foreach (T item in items)
+            {
+                Console.Write($"{item}; ");
+            }
+            Console.WriteLine();
+        }
     }
 }

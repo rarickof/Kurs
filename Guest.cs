@@ -1,209 +1,150 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace KursVar_2
 {
-    // Гость гостиницы: имя, паспорт и список заказанных дополнительных услуг.
-    // Список услуг - динамический массив, который расширяется автоматически.
+    // Гость гостиницы: имя, паспорт и список заказанных услуг.
     public class Guest
     {
         private string _name;
         private string _passport;
-        private string[] _requestedServices;
-        private int _servicesCount;       // Сколько услуг сейчас в массиве
-        private int _servicesCapacity;    // На сколько элементов выделена память
 
-        private const int INITIAL_CAPACITY = 5; // Начальная ёмкость динамического массива
+        // ЛР7: List<string> вместо ручного массива.
+        // Поля _servicesCount, _servicesCapacity и метод ResizeArray больше не нужны:
+        // Count и Add их заменяют, память List расширяет сам
+        private List<string> _requestedServices = new List<string>();
 
-
-        // Проверка правил предметной области для данных гостя.
-        // нарушение правила - исключение InvalidGuestDataException
         private static void ValidateData(string name, string passport)
         {
-            if (String.IsNullOrEmpty(name) || String.IsNullOrEmpty(passport))
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(passport))
             {
                 throw new InvalidGuestDataException(name, passport);
             }
         }
 
-        // Конструктор с параметрами.
-        // Бросает InvalidGuestDataException, если имя или паспорт пустые:
-        // гость с неверными данными не создаётся
         public Guest(string name, string passport)
         {
             ValidateData(name, passport);
-
             _name = name;
             _passport = passport;
-            _requestedServices = new string[INITIAL_CAPACITY];
-            _servicesCount = 0;
-            _servicesCapacity = INITIAL_CAPACITY;
         }
-        // Глубокая копия: новый объект с собственным массивом услуг
+
+        // Глубокая копия (ЛР 4): MemberwiseClone копирует ссылку на список,
+        // поэтому список создаём свой — иначе копия делила бы услуги с оригиналом
         public Guest DeepCopy()
         {
-            // поверхностная копия всех полей
-            var copy = (Guest)MemberwiseClone();
-
-            // новый пустой массив для копии
-            copy._requestedServices = new string[_servicesCapacity];
-            // копирование из старого массива в новый
-            for (int i = 0; i < _servicesCount; i++)
-            {
-                copy._requestedServices[i] = _requestedServices[i];
-            }
-
+            Guest copy = (Guest)MemberwiseClone();
+            copy._requestedServices = new List<string>(_requestedServices);
             return copy;
         }
 
-        // Увеличение ёмкости массива в 2 раза
-        private void ResizeArray()
-        {
-            int newCapacity = _servicesCapacity * 2;
-            string[] newArray = new string[newCapacity];
-
-            // Старые элементы в новый массив
-            for (int i = 0; i < _servicesCount; i++)
-            {
-                newArray[i] = _requestedServices[i];
-            }
-
-            _requestedServices = newArray;
-            _servicesCapacity = newCapacity;
-
-            Console.WriteLine(" Массив услуг расширен до {0} элементов.", _servicesCapacity);
-        }
-
-        // вывод информации: имя, паспорт и список услуг одной строкой
         public override string ToString()
         {
-            string services = "нет"; // Значение по умолчанию
-
-            if (_servicesCount > 0)
-            {
-                services = _requestedServices[0];
-                for (int i = 1; i < _servicesCount; i++)
-                {
-                    services += ", " + _requestedServices[i];
-                }
-            }
-
+            string services = _requestedServices.Count == 0
+                ? "нет"
+                : string.Join(", ", _requestedServices);
             return $"Гость: {_name} | Паспорт: {_passport} | Услуги: {services}";
-
         }
 
-        // запрос услуги: добавляет услугу в список гостя; при нехватке места расширяет массив.
-        // Бросает InvalidServiceNameException (пустое название) и DuplicateServiceException
-        // (услуга уже заказана). Все проверки - до изменения списка (строгая гарантия)
+        // Бросает InvalidServiceNameException и DuplicateServiceException.
+        // Все проверки — до изменения списка (строгая гарантия)
         public void RequestService(string serviceName)
         {
-            if (String.IsNullOrEmpty(serviceName))
+            if (string.IsNullOrEmpty(serviceName))
             {
                 throw new InvalidServiceNameException();
             }
-
-            // Проверка: нет дубликатов
-            for (int i = 0; i < _servicesCount; i++)
+            // Contains — аналог std::ranges::find: ищет элемент, равный заданному
+            if (_requestedServices.Contains(serviceName))
             {
-                if (_requestedServices[i] == serviceName)
-                {
-                    throw new DuplicateServiceException(_name, serviceName);
-                }
+                throw new DuplicateServiceException(_name, serviceName);
             }
-
-            // Если массив заполнен — расширение
-            if (_servicesCount >= _servicesCapacity)
-            {
-                ResizeArray();
-            }
-
-            // Добавление строки в конец массива
-            _requestedServices[_servicesCount] = serviceName;
-            ++_servicesCount;
-
+            _requestedServices.Add(serviceName);
             Console.WriteLine(" Гость {0} запросил услугу {1}.", _name, serviceName);
         }
 
-        // Добавляет услугу и возвращает самого гостя (this): можно писать цепочкой
-        // guest.WithService("Завтрак").WithService("Парковка")
+        /*===== ЛР6: перегрузка методов =====*/
+
+        // Версия 1: по названию. Remove сам сдвигает хвост — аналог find + erase
+        public void CancelService(string serviceName)
+        {
+            if (!_requestedServices.Remove(serviceName))
+            {
+                throw new ServiceNotFoundException(_name, serviceName);
+            }
+            Console.WriteLine(" Гость {0} отменил услугу {1}.", _name, serviceName);
+        }
+
+        // Версия 2: по позиции в списке
+        public void CancelService(int index)
+        {
+            if (index < 0 || index >= _requestedServices.Count)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index), index, "индекс услуги вне диапазона");
+            }
+            string serviceName = _requestedServices[index];
+            _requestedServices.RemoveAt(index);
+            Console.WriteLine(" Гость {0} отменил услугу {1} (позиция {2}).", _name, serviceName, index);
+        }
+
+        // ЛР7: отмена сразу нескольких услуг.
+        // RemoveAll — аналог remove_if + erase, но одной функцией:
+        // в C++ алгоритм только переставляет элементы, а хвост убирает erase
+        public int CancelServices(ReadOnlySpan<string> serviceNames)
+        {
+            // ReadOnlySpan — ref-like тип: захватить его лямбдой нельзя (CS9108).
+            // Поэтому названия копируются в обычный массив, а лямбда работает уже с ним
+            string[] names = serviceNames.ToArray();
+
+            int sizeBefore = _requestedServices.Count;
+            // RemoveAll — аналог идиомы remove_if + erase, но одной функцией
+            _requestedServices.RemoveAll(service => names.Contains(service));
+            int removed = sizeBefore - _requestedServices.Count;
+            if (removed > 0)
+            {
+                Console.WriteLine(" Гость {0} отменил услуг: {1}.", _name, removed);
+            }
+            return removed;
+        }
+
+        // Поиск в span: у ReadOnlySpan нет методов поиска из списка памятки,
+        // поэтому обычный обход. Лямбда выше захватывает serviceNames — «окно»,
+        // оно живёт только внутри этого вызова
+        private static bool ContainsName(ReadOnlySpan<string> names, string value)
+        {
+            foreach (string name in names)
+            {
+                if (name == value)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // Цепочка вызовов через возврат this
         public Guest WithService(string serviceName)
         {
             RequestService(serviceName);
             return this;
         }
 
-        /*===== ЛР6 зад. 1: перегрузка методов =====*/
-        // Два метода CancelService с одним именем и разными параметрами. Компилятор выбирает версию
-        // при сборке по типу аргумента: CancelService("Завтрак") - версия 1 (строка),
-
-        // CancelService(0) - версия 2 (число). 
-        // Тип возвращаемого значения в выборе версии не участвует.
-
-        // Версия 1: отмена услуги по названию: удаляет услугу из списка, сдвигая остальные влево.
-        // Бросает ServiceNotFoundException, если такой услуги у гостя нет
-        public void CancelService(string serviceName)
-        {
-            // Поиск услуги в массиве
-            for (int i = 0; i < _servicesCount; i++)
-            {
-                if (_requestedServices[i] == serviceName)
-                {
-                    RemoveServiceAt(i);
-                    Console.WriteLine(" Гость {0} отменил услугу {1}.", _name, serviceName);
-                    return;
-                }
-            }
-
-            // Проверка: услуга должна существовать
-            throw new ServiceNotFoundException(_name, serviceName);
-        }
-
-        // Версия 2: отмена услуги по позиции в списке (позицию можно узнать через GetService).
-        // Бросает ArgumentOutOfRangeException при неверном индексе
-        public void CancelService(int index)
-        {
-            if (index < 0 || index >= _servicesCount)
-            {
-                throw new ArgumentOutOfRangeException(nameof(index), index, "индекс услуги вне диапазона");
-            }
-
-            string serviceName = _requestedServices[index];   // имя запоминаем до удаления
-            RemoveServiceAt(index);
-            Console.WriteLine(" Гость {0} отменил услугу {1} (позиция {2}).", _name, serviceName, index);
-        }
-
-        // Общая часть обеих версий CancelService (код записан в одном месте, а не дважды):
-        // убирает услугу с позиции index - сдвигает следующие элементы влево, уменьшает счётчик
-        // и очищает последнюю ячейку. Индекс не проверяет - это делают вызывающие методы
-        private void RemoveServiceAt(int index)
-        {
-            for (int i = index; i < _servicesCount - 1; i++)
-            {
-                _requestedServices[i] = _requestedServices[i + 1];
-            }
-
-            --_servicesCount;
-            _requestedServices[_servicesCount] = "";
-        }
-
-        // Название услуги по её позиции в списке
-        // Бросает ArgumentOutOfRangeException при неверном индексе
         public string GetService(int index)
         {
-            if (index < 0 || index >= _servicesCount)
+            if (index < 0 || index >= _requestedServices.Count)
             {
                 throw new ArgumentOutOfRangeException(nameof(index), index, "индекс услуги вне диапазона");
             }
             return _requestedServices[index];
         }
 
-        // Свойства
-        public string Name
-        { get { return _name; } }
+        // ЛР7: доступ ко всему списку только для чтения — для Where/Select.
+        // Аналог const std::vector<std::string>& из C++
+        public IReadOnlyList<string> GetServices() => _requestedServices;
 
-        public string Passport
-        {  get { return _passport; } }
-
-        public int ServicesCount
-        {  get { return _servicesCount; } }
+        public string Name => _name;
+        public string Passport => _passport;
+        public int ServicesCount => _requestedServices.Count;
     }
 }
