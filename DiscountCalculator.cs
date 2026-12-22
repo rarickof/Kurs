@@ -2,7 +2,7 @@
 
 namespace KursVar_2
 {
-    // ЛР7: поведение объекта хранится в поле делегата Func<Rubles, Rubles> и задаётся лямбдой.
+    // лр7: поведение объекта хранится в поле делегата Func<Rubles, Rubles> и задаётся лямбдой.
     // Func<T, TResult> — аналог std::function<Rubles(Rubles)>: хранит лямбду или обычный метод.
     // В отличие от C++, пустой делегат при вызове бросает NullReferenceException,
     // а не std::bad_function_call, поэтому проверка нужна своя.

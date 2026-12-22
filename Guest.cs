@@ -10,7 +10,7 @@ namespace KursVar_2
         private string _name;
         private string _passport;
 
-        // ЛР7: List<string> вместо ручного массива.
+        // лр7: List<string> вместо ручного массива.
         // Поля _servicesCount, _servicesCapacity и метод ResizeArray больше не нужны:
         // Count и Add их заменяют, память List расширяет сам
         private List<string> _requestedServices = new List<string>();
@@ -30,7 +30,7 @@ namespace KursVar_2
             _passport = passport;
         }
 
-        // Глубокая копия (ЛР 4): MemberwiseClone копирует ссылку на список,
+        // Глубокая копия (лр 4): MemberwiseClone копирует ссылку на список,
         // поэтому список создаём свой — иначе копия делила бы услуги с оригиналом
         public Guest DeepCopy()
         {
@@ -64,7 +64,7 @@ namespace KursVar_2
             Console.WriteLine(" Гость {0} запросил услугу {1}.", _name, serviceName);
         }
 
-        /*===== ЛР6: перегрузка методов =====*/
+        /*===== лр6: перегрузка методов =====*/
 
         // Версия 1: по названию. Remove сам сдвигает хвост — аналог find + erase
         public void CancelService(string serviceName)
@@ -88,7 +88,7 @@ namespace KursVar_2
             Console.WriteLine(" Гость {0} отменил услугу {1} (позиция {2}).", _name, serviceName, index);
         }
 
-        // ЛР7: отмена сразу нескольких услуг.
+        // лр7: отмена сразу нескольких услуг.
         // RemoveAll — аналог remove_if + erase, но одной функцией:
         // в C++ алгоритм только переставляет элементы, а хвост убирает erase
         public int CancelServices(ReadOnlySpan<string> serviceNames)
@@ -139,7 +139,7 @@ namespace KursVar_2
             return _requestedServices[index];
         }
 
-        // ЛР7: доступ ко всему списку только для чтения — для Where/Select.
+        // лр7: доступ ко всему списку только для чтения — для Where/Select.
         // Аналог const std::vector<std::string>& из C++
         public IReadOnlyList<string> GetServices() => _requestedServices;
 

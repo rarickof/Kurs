@@ -11,7 +11,6 @@ namespace KursVar_2
         //немедленная инициализация неизменяемого общего значения
         private const int MIN_STAY_NIGHTS = 2;       // минимальный срок проживания (ночей)
         private const double LUXURY_MARKUP = 1.5;    // наценка за премиум-обслуживание
-        private string status;
 
         //Вызов конструктора базового класса
         public LuxuryRoom(int number, double pricePerNight) : base(number, pricePerNight)
@@ -33,14 +32,7 @@ namespace KursVar_2
         // Замена: описание номера «Люкс» полностью заменяет описание базового класса
         public override string GetDescription()
         {
-            if (_status.Equals("Свободен"))
-            {
-                status = " Свободен";
-            }
-            else
-            {
-                status = " Занят";
-            }
+            string status = _status == "Свободен" ? " Свободен" : " Занят";
             return $"Люксовый номер: {Number}, Статус: {status}";
         }
 

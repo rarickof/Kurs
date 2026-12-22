@@ -11,7 +11,7 @@ namespace KursVar_2
     // наследоваться только от одного класса, но реализовывать сколько угодно интерфейсов:
     // class StandartRoom : BaseRoom, IIncludedServices.
 
-    // ЛР6 операторы сравнения. == и != перегружены поверх Equals и GetHashCode из ЛР 4:
+    // лр6 операторы сравнения. == и != перегружены поверх Equals и GetHashCode из лр 4:
     // номера равны, если совпадает число-номер комнаты (сравнение по содержимому, а не по ссылке).
     // Равенство и упорядочивание (IComparable) идут по одному и тому же полю - числу-номеру,
     // поэтому не противоречат друг другу: равные номера не бывают «меньше» или «больше».
@@ -19,7 +19,7 @@ namespace KursVar_2
     {
         private int _number;                    // Номер комнаты
         private double _pricePerNight;          // Стоимость за ночь
-        private Guest _currentGuest;           // АГРЕГАЦИЯ: ссылка на гостя (null, если номер пуст)
+        private Guest? _currentGuest;           // агрегация: ссылка на гостя (null, если номер пуст)
         protected string _status;               // "Свободен" | "Занят" | "Требуется уборка"
         //Статическое поле создается в единственном экземпляре и разделяется между всеми объектами класса.
         private static int _roomCounter = 0;// Счётчик созданных номеров.
@@ -124,6 +124,21 @@ namespace KursVar_2
             Console.WriteLine(" Гость {0} выехал из номера {1}. Номер требует уборки.", guestName, _number);
         }
 
+        // Уборка номера: после неё номер снова готов к заселению.
+        // Бросает RoomOccupiedException, если в номере кто-то живёт
+        public void Clean()
+        {
+            // Убирать номер с живущим гостем нельзя - правило непересечения заселений
+            if (_currentGuest != null)
+            {
+                throw new RoomOccupiedException(_number);
+            }
+
+            // Жизненный цикл: уборка завершает состояние "Требуется уборка"
+            _status = "Свободен";
+            Console.WriteLine(" Номер {0} убран, статус: Свободен.", _number);
+        }
+
         // Вывод информации: номер, цена, статус и имя жильца (если есть)
         public override string ToString()
         {
@@ -156,9 +171,9 @@ namespace KursVar_2
             return _number.CompareTo(other._number);
         }
 
-        /*===== ЛР6 Equals, GetHashCode и операторы сравнения =====*/
+        /*===== лр6 Equals, GetHashCode и операторы сравнения =====*/
 
-        // Equals и GetHashCode пересены сюда из LuxuryRoom (ЛР 4): раньше «Люкс 101» считался
+        // Equals и GetHashCode пересены сюда из LuxuryRoom (лр 4): раньше «Люкс 101» считался
         // равным только другому «Люксу», а теперь равенство задано один раз для всех категорий.
         // Если оставить свой Equals и в LuxuryRoom, он вернул бы false для Эконома №101, а Эконом
         // №101 считал бы такой «Люкс» равным себе - равенство стало бы несимметричным.
@@ -263,7 +278,7 @@ namespace KursVar_2
         public string Status
         { get { return _status; } }
 
-        public Guest CurrentGuest
+        public Guest? CurrentGuest
         { get { return _currentGuest; } }
     }
 }

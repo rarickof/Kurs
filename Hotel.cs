@@ -11,28 +11,32 @@ namespace KursVar_2
 
         private readonly string _name;
 
-        // ЛР7: List<BaseRoom> вместо ручного массива с ResizeArray.
-        // Коллекции .NET хранят ссылки, поэтому объекты базового и производного классов
+        // лр7: List<BaseRoom> вместо ручного массива с ResizeArray.
+        // Коллекции .net хранят ссылки, поэтому объекты базового и производного классов
         // кладутся напрямую: List<BaseRoom> с EconomyRoom, StandartRoom, LuxuryRoom.
         // Умные указатели не нужны — память освобождает сборщик мусора, срезки нет
         private readonly List<BaseRoom> _rooms = new List<BaseRoom>();
 
-        // ЛР7: очередь ожидания. LinkedList — аналог std::list: гость может уйти
+        // лр7: очередь ожидания. LinkedList — аналог std::list: гость может уйти
         // из середины, удаление не сдвигает остальные элементы
         private readonly LinkedList<string> _waitlist = new LinkedList<string>();
 
-        // ЛР7: SortedDictionary — аналог std::map:
+        // лр7: SortedDictionary — аналог std::map:
         // поиск по ключу и обход по порядку ключей, то есть по алфавиту фамилий
         private readonly SortedDictionary<string, Rubles> _debts = new SortedDictionary<string, Rubles>();
 
-        // ЛР7: выставленные счета и журнал оплат
+        // лр7: выставленные счета и журнал оплат
         private readonly List<Rubles> _bills = new List<Rubles>();
         private readonly List<Payment> _payments = new List<Payment>();
 
-        // Порог долга, выше которого гость считается должником
-        private Rubles _debtLimit = new Rubles(1000);
+        // Порог долга по умолчанию, рублей: выше него гость считается должником
+        // (см. CountDebtorsOverLimit)
+        private const long DEFAULT_DEBT_LIMIT_RUBLES = 1000;
 
-        // ЛР7: массив фиксированного размера — аналог std::array<ServicePrice, 4>.
+        // Порог долга, выше которого гость считается должником
+        private Rubles _debtLimit = new Rubles(DEFAULT_DEBT_LIMIT_RUBLES);
+
+        // лр7: массив фиксированного размера — аналог std::array<ServicePrice, 4>.
         // Услуг ровно четыре, набор не меняется
         private static readonly ServicePrice[] SERVICE_PRICES =
         {
@@ -71,7 +75,7 @@ namespace KursVar_2
         public BaseRoom GetRoom(int roomNumber)
         {
             // Find — аналог std::ranges::find_if: вернёт null, если не найден
-            BaseRoom room = _rooms.Find(r => r.Number == roomNumber);
+            BaseRoom? room = _rooms.Find(r => r.Number == roomNumber);
             if (room == null)
             {
                 throw new RoomNotFoundException(roomNumber);
@@ -94,18 +98,18 @@ namespace KursVar_2
             Console.WriteLine("=========================================");
         }
 
-        // Принимает текущий номер через this (демонстрация передачи this, ЛР 4)
+        // Принимает текущий номер через this (демонстрация передачи this, лр 4)
         public void RegisterRoom(BaseRoom room)
         {
             Console.WriteLine($" Отель {_name} зарегистрировал номер {room.Number}");
         }
 
-        /*===== ЛР6: перегрузка методов =====*/
+        /*===== лр6: перегрузка методов =====*/
         public void CheckInGuestToRoom(Guest guest, int roomNumber) => GetRoom(roomNumber).CheckIn(guest);
 
         public void CheckInGuestToRoom(Guest guest)
         {
-            BaseRoom room = _rooms.Find(r => r.IsAvailable());
+            BaseRoom? room = _rooms.Find(r => r.IsAvailable());
             if (room == null)
             {
                 throw new NoAvailableRoomException(_name);
@@ -115,24 +119,29 @@ namespace KursVar_2
 
         public void CheckOutFromRoom(int roomNumber) => GetRoom(roomNumber).CheckOut();
 
+        // Уборка номера по числу: после выезда номер снова готов к заселению.
+        // Бросает RoomNotFoundException, а также RoomOccupiedException,
+        // если в номере кто-то живёт
+        public void CleanRoom(int roomNumber) => GetRoom(roomNumber).Clean();
+
         // Count с предикатом — аналог std::ranges::count_if
         public int CountAvailable() => _rooms.Count(r => r.IsAvailable());
 
-        // ЛР7: Sort с лямбдой-правилом — аналог std::ranges::sort.
+        // лр7: Sort с лямбдой-правилом — аналог std::ranges::sort.
         // Правило отвечает «левый строго меньше правого»: возвращает < 0, 0, > 0
         public void SortRoomsByPrice()
             => _rooms.Sort((left, right) => left.PricePerNight.CompareTo(right.PricePerNight));
 
-        // Sort без правила использует IComparable<BaseRoom> (ЛР 5) — аналог operator<=> из ЛР 6
+        // Sort без правила использует IComparable<BaseRoom> (лр 5) — аналог operator<=> из лр 6
         public void SortRoomsByNumber() => _rooms.Sort();
 
         // MinBy / MaxBy — аналоги std::min_element / std::max_element с проекцией.
         // null, если в отеле нет номеров
-        public BaseRoom FindCheapestRoom() => _rooms.MinBy(r => r.PricePerNight);
-        public BaseRoom FindDearestRoom() => _rooms.MaxBy(r => r.PricePerNight);
+        public BaseRoom? FindCheapestRoom() => _rooms.MinBy(r => r.PricePerNight);
+        public BaseRoom? FindDearestRoom() => _rooms.MaxBy(r => r.PricePerNight);
 
-        // budget захвачен лямбдой; в C# захватывается САМА переменная (как [&] в C++)
-        public BaseRoom FindAvailableUnderPrice(double budget)
+        // budget захвачен лямбдой; в C# захватывается сама переменная (как [&] в C++)
+        public BaseRoom? FindAvailableUnderPrice(double budget)
             => _rooms.Find(r => r.IsAvailable() && r.PricePerNight <= budget);
 
         // Where(...).ToList() — аналог std::copy_if.
@@ -303,7 +312,7 @@ namespace KursVar_2
         public static double BaseServicePrice(string serviceName)
         {
             // FirstOrDefault — аналог find_if по массиву: null, если услуги нет
-            ServicePrice entry = SERVICE_PRICES.FirstOrDefault(e => e.Name == serviceName);
+            ServicePrice? entry = SERVICE_PRICES.FirstOrDefault(e => e.Name == serviceName);
             if (entry == null)
             {
                 throw new UnknownServiceException(serviceName);
@@ -311,7 +320,7 @@ namespace KursVar_2
             return entry.Price;
         }
 
-        // Работа через интерфейс: класс номера неизвестен (ЛР 5)
+        // Работа через интерфейс: класс номера неизвестен (лр 5)
         public static double PriceUnderTariff(IIncludedServices tariff, string serviceName)
             => tariff.IncludesService(serviceName) ? 0.0 : BaseServicePrice(serviceName);
 
@@ -320,7 +329,7 @@ namespace KursVar_2
                 ? PriceUnderTariff(tariff, serviceName)
                 : BaseServicePrice(serviceName);
 
-        /*===== ЛР6: перегрузка по типу второго параметра =====*/
+        /*===== лр6: перегрузка по типу второго параметра =====*/
         public double FormBill(Guest guest, BaseRoom room, int nights)
         {
             double sum = room.CalculateCost(nights);   // виртуальный метод, позднее связывание
@@ -336,7 +345,7 @@ namespace KursVar_2
 
         public void PrintBill(Guest guest, BaseRoom room, int nights)
         {
-            double total = FormBill(guest, room, nights);   // итог считается ДО печати
+            double total = FormBill(guest, room, nights);   // итог считается до печати
             Console.WriteLine("--- Счёт: номер {0}, {1} ноч. ---", room.Number, nights);
             Console.WriteLine("  Проживание: {0}", room.CalculateCost(nights));
             foreach (string service in guest.GetServices())
@@ -428,9 +437,9 @@ namespace KursVar_2
             return paid;
         }
 
-        // Find + as (ЛР 5) — аналог find_if с std::get_if.
+        // Find + as (лр 5) — аналог find_if с std::get_if.
         // null, если оплат картой не было; возвращается ссылка на объект, а не на элемент списка
-        public CardPayment FindCardPayment() => _payments.Find(p => p is CardPayment) as CardPayment;
+        public CardPayment? FindCardPayment() => _payments.Find(p => p is CardPayment) as CardPayment;
 
         // Оплачивает счёт: оплата в журнал, непокрытый остаток — в долг
         public Rubles SettleBill(string guestName, Rubles bill, Payment payment)
