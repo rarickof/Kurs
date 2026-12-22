@@ -2,14 +2,20 @@
 
 namespace KursVar_2
 {
-    // ЛР6: значимый тип «денежная сумма» (аналог класса Rubles из C++-части).
+    // лр6: значимый тип «денежная сумма» (аналог класса Rubles из C++-части).
 
-    // Класс показывает приёмы ЛР 6: перегрузку операторов +, *, ==, !=, <, >, <=, >=
+    // Класс показывает приёмы лр 6: перегрузку операторов +, *, ==, !=, <, >, <=, >=
     // (в C# операторы - статические методы), Equals и GetHashCode, IComparable и ToString.
     public readonly struct Rubles : IEquatable<Rubles>, IComparable<Rubles>
     {
+        // Сколько копеек в одном рубле: суммы хранятся в копейках
+        private const int KOPECKS_PER_RUBLE = 100;
+
+        // Самая крупная допустимая копейка: копеек не бывает больше 99
+        private const int MAX_KOPECKS = 99;
+
         // Сумма в копейках.
-        // ЛР6, аналог friend: модификатор internal открывает член всем классам сборки (проекта),
+        // лр6, аналог friend: модификатор internal открывает член всем классам сборки (проекта),
         // но не внешнему коду. В C++ копейки были закрыты (private), а доступ получала одна
         // функция - friend operator<<. В C# друзей нет, поэтому «для своих» сделан internal:
         // его читает, например, HotelMath.FormatReceipt - функция вне структуры.
@@ -20,11 +26,11 @@ namespace KursVar_2
         // Бросает InvalidMoneyDataException: рубли < 0 или копейки вне диапазона 0..99
         public Rubles(long rubles, int kopecks = 0)
         {
-            if (rubles < 0 || kopecks < 0 || kopecks > 99)
+            if (rubles < 0 || kopecks < 0 || kopecks > MAX_KOPECKS)
             {
                 throw new InvalidMoneyDataException(rubles, kopecks);
             }
-            Kopecks = rubles * 100 + kopecks;
+            Kopecks = rubles * KOPECKS_PER_RUBLE + kopecks;
         }
 
         // Закрытый конструктор «из копеек» без проверки диапазона: по нему строятся результаты
@@ -43,11 +49,11 @@ namespace KursVar_2
             return new Rubles(kopecks, true);
         }
 
-        // Мост к ценам из ЛР 2-5, которые хранятся как double: округляет до копеек
+        // Мост к ценам из лр 2-5, которые хранятся как double: округляет до копеек
         // (от нуля, как std::llround в C++-части)
         public static Rubles FromAmount(double amount)
         {
-            return FromKopecks((long)Math.Round(amount * 100.0, MidpointRounding.AwayFromZero));
+            return FromKopecks((long)Math.Round(amount * KOPECKS_PER_RUBLE, MidpointRounding.AwayFromZero));
         }
 
         /*===== арифметические операторы =====*/
@@ -144,7 +150,7 @@ namespace KursVar_2
         {
             long total = Kopecks < 0 ? -Kopecks : Kopecks;
             string sign = Kopecks < 0 ? "-" : "";
-            return $"{sign}{total / 100},{total % 100:D2} руб.";
+            return $"{sign}{total / KOPECKS_PER_RUBLE},{total % KOPECKS_PER_RUBLE:D2} руб.";
         }
 
         // Разность сумм: сдача = внесено - сумма счёта.

@@ -73,5 +73,16 @@ namespace KursVar_2
             }
             return _policy.PenaltyFor(hoursBeforeArrival, _nightPrice);
         }
+
+        /*=============Свойства (для списка броней в консоли)=============*/
+
+        // Имя гостя брони
+        public string GuestName => _guestName;
+
+        // Число-номер забронированной комнаты
+        public int RoomNumber => _roomNumber;
+
+        // Цена одной ночи
+        public double NightPrice => _nightPrice;
     }
 }

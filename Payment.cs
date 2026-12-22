@@ -2,7 +2,7 @@
 
 namespace KursVar_2
 {
-    // ЛР7: способ оплаты счёта. В C++ это std::variant<CashPayment, CardPayment, WriteOff>,
+    // лр7: способ оплаты счёта. В C++ это std::variant<CashPayment, CardPayment, WriteOff>,
     // в C# — abstract record и наследники
     // record — значимый по смыслу тип: компилятор сам создаёт Equals, GetHashCode и ToString,
     // сравнивая по содержимому. abstract — нельзя создать «просто оплату».
