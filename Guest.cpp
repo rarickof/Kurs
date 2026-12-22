@@ -66,7 +66,7 @@ void Guest::RequestService(const std::string& serviceName)
     {
         throw InvalidServiceName{};
     }
-    // ЛР7: поиск дубликата — std::ranges::find вместо ручного цикла
+    // лр7: поиск дубликата — std::ranges::find вместо ручного цикла
     if (std::ranges::find(m_requestedServices, serviceName) != m_requestedServices.end())
     {
         throw DuplicateService{ m_name, serviceName };
@@ -77,7 +77,7 @@ void Guest::RequestService(const std::string& serviceName)
     std::cout << "  Гость " << m_name << " запросил услугу \"" << serviceName << "\".\n";
 }
 
-// ЛР6 версия 1 перегрузки: отмена услуги по названию
+// лр6 версия 1 перегрузки: отмена услуги по названию
 void Guest::CancelService(const std::string& serviceName)
 {
     const auto found = std::ranges::find(m_requestedServices, serviceName);
@@ -90,7 +90,7 @@ void Guest::CancelService(const std::string& serviceName)
     std::cout << " Гость " << m_name << " отменил услугу \"" << serviceName << "\".\n";
 }
 
-// ЛР6 версия 2 перегрузки: отмена услуги по позиции в списке
+// лр6 версия 2 перегрузки: отмена услуги по позиции в списке
 void Guest::CancelService(int index)
 {
     if (index < 0 || static_cast<std::size_t>(index) >= m_requestedServices.size())
@@ -108,7 +108,7 @@ int Guest::CancelServices(std::span<const std::string> serviceNames)
     // Сколько услуг было — понадобится, чтобы посчитать, сколько убрали
     const std::size_t sizeBefore = m_requestedServices.size();
 
-    // remove_if НЕ удаляет элементы: он переставляет «оставшиеся» в начало
+    // remove_if не удаляет элементы: он переставляет «оставшиеся» в начало
     // и возвращает границу хвоста. Удаляет хвост метод erase контейнера.
     // Если забыть erase, размер вектора не изменится, а в хвосте останутся
     // элементы в неопределённом состоянии

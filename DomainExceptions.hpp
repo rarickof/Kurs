@@ -102,6 +102,18 @@ public:
     {}
 };
 
+// В заселении нет конкретного номера, а свободных номеров не осталось.
+// Бросает Hotel::CheckInGuestToRoom(guest) - версия перегрузки без числа-номера.
+// Это нарушение правила, а не результат поиска: гость пришёл, а селить некуда
+// (в отличие от Hotel::PrintAvailableRooms, где «свободных нет» - обычный ответ)
+class NoAvailableRoom : public std::runtime_error
+{
+public:
+    explicit NoAvailableRoom(const std::string& hotelName)
+        : std::runtime_error{ "в отеле \"" + hotelName + "\" нет свободных номеров" }
+    {}
+};
+
 // ======================= Логические ошибки =======================
 
 // Некорректные данные номера: номер <= 0 или цена <= 0
@@ -148,21 +160,6 @@ class InvalidBookingData : public std::logic_error
 public:
     explicit InvalidBookingData(const std::string& reason)
         : std::logic_error{ "некорректное бронирование: " + reason }
-    {}
-};
-
-
-// ======================= ЛР6 =======================
-
-// В заселении нет конкретного номера, а свободных номеров не осталось.
-// Бросает Hotel::CheckInGuestToRoom(guest) - версия перегрузки без числа-номера.
-// Это нарушение правила, а не результат поиска: гость пришёл, а селить некуда
-// (в отличие от Hotel::PrintAvailableRooms, где «свободных нет» - обычный ответ)
-class NoAvailableRoom : public std::runtime_error
-{
-public:
-    explicit NoAvailableRoom(const std::string& hotelName)
-        : std::runtime_error{ "в отеле \"" + hotelName + "\" нет свободных номеров" }
     {}
 };
 

@@ -30,32 +30,36 @@ private:
 
     std::string m_name; // Название отеля
     
-    // ЛР7: vector вместо ручного массива с ResizeArray
+    // лр7: vector вместо ручного массива с ResizeArray
     // Номера добавляются в конец и читаются по номеру или обходом: это быстрые операции вектора.
     // В контейнере лежат unique_ptr<BaseRoom>, а не сами номера: BaseRoom абстрактный, а хранение
     // по значению дало бы срезку. Так в одном векторе живут и EconomyRoom, и StandardRoom,
     // и LuxuryRoom, а вектор владеет ими
     std::vector<std::unique_ptr<BaseRoom>> m_rooms;
 
-    // ЛР7: очередь ожидания гостей. Список выбран потому, что гость может уйти
+    // лр7: очередь ожидания гостей. Список выбран потому, что гость может уйти
     // из середины очереди: удаление в списке не сдвигает остальные элементы
     // и не портит ссылки на них
     std::list<std::string> m_waitlist;
 
-    // ЛР7: map - долги по фамилии гостя. Нужен быстрый поиск и изменение по ключу
+    // лр7: map - долги по фамилии гостя. Нужен быстрый поиск и изменение по ключу
     // (m_debts[name] += сумма), обход идёт по алфавиту фамилий.
     std::map<std::string, Rubles> m_debts;
 
-    // ЛР7: vector - выставленные счета: добавление в конец и сортировка по сумме
+    // лр7: vector - выставленные счета: добавление в конец и сортировка по сумме
     std::vector<Rubles> m_bills;
 
-    // ЛР7: vector из variant - журнал оплат; у каждого способа оплаты свои данные
+    // лр7: vector из variant - журнал оплат; у каждого способа оплаты свои данные
     std::vector<Payment> m_payments;
 
-    // Порог долга, выше которого гость считается должником (см. CountDebtorsOverLimit)
-    Rubles m_debtLimit{ 1000 };
+    // Порог долга по умолчанию, рублей: выше него гость считается должником
+    // (см. CountDebtorsOverLimit)
+    static constexpr long long DEFAULT_DEBT_LIMIT_RUBLES = 1000;
 
-    // ЛР7: array - прайс-лист услуг: размер известен при компиляции и не меняется,
+    // Порог долга, выше которого гость считается должником (см. CountDebtorsOverLimit)
+    Rubles m_debtLimit{ DEFAULT_DEBT_LIMIT_RUBLES };
+
+    // лр7: array - прайс-лист услуг: размер известен при компиляции и не меняется,
     // нужен только доступ и поиск. Услуг ровно четыре, поэтому array, а не vector
     static constexpr std::array<ServicePrice, 4> SERVICE_PRICES{ {
         { "Завтрак",   300.0 },
@@ -103,7 +107,7 @@ public:
     void PrintAvailableRooms() const;
 
 
-    /*===== ЛР6 перегрузка методов =====*/
+    /*===== лр6 перегрузка методов =====*/
 
     // Версия 1: заселение в номер с заданным числом.
     // Бросает RoomNotFound, а также исключения BaseRoom::CheckIn (RoomOccupied, RoomNotReady):
@@ -117,37 +121,41 @@ public:
     // Выселяет гостя из номера по числу. Бросает RoomNotFound и RoomEmpty
     void CheckOutFromRoom(int roomNumber);
 
+    // Уборка номера по числу: после выезда номер снова готов к заселению.
+    // Бросает RoomNotFound, а также RoomOccupied, если в номере кто-то живёт
+    void CleanRoom(int roomNumber);
+
     // Возвращает номер по числу только для чтения. Бросает RoomNotFound
     [[nodiscard]] const BaseRoom& GetRoom(int roomNumber) const;
 
     // Сколько номеров свободно (std::count_if)
     [[nodiscard]] int CountAvailable() const;
 
-    // ЛР7: сортировка номеров по цене за ночь (std::ranges::sort с лямбдой-правилом).
+    // лр7: сортировка номеров по цене за ночь (std::ranges::sort с лямбдой-правилом).
     // Переставляются только указатели, номера остаются на месте
     void SortRoomsByPrice();
 
-    // ЛР7: сортировка по числу-номеру через operator<=> из ЛР 6 (*left < *right)
+    // лр7: сортировка по числу-номеру через operator<=> из лр 6 (*left < *right)
     void SortRoomsByNumber();
 
-    // ЛР7: самый дешёвый / самый дорогой номер (std::min_element / std::max_element).
+    // лр7: самый дешёвый / самый дорогой номер (std::min_element / std::max_element).
     // Возвращается указатель на сам номер, а не на элемент вектора: он остаётся действительным
     // при сортировке и добавлении номеров. nullptr, если в отеле нет номеров
     [[nodiscard]] const BaseRoom* FindCheapestRoom() const;
     [[nodiscard]] const BaseRoom* FindDearestRoom() const;
 
-    // ЛР7: первый свободный номер не дороже бюджета (std::find_if, бюджет захвачен по значению).
+    // лр7: первый свободный номер не дороже бюджета (std::find_if, бюджет захвачен по значению).
     // nullptr, если подходящего нет
     [[nodiscard]] const BaseRoom* FindAvailableUnderPrice(double budget) const;
 
-    // ЛР7: подборка свободных номеров (std::copy_if). Указатели на номера отеля, не копии:
+    // лр7: подборка свободных номеров (std::copy_if). Указатели на номера отеля, не копии:
     // подборка должна жить не дольше отеля. Владения нет
     [[nodiscard]] std::vector<const BaseRoom*> CollectAvailableRooms() const;
 
-    // ЛР7: цены всех номеров по порядку (std::transform)
+    // лр7: цены всех номеров по порядку (std::transform)
     [[nodiscard]] std::vector<double> CollectPrices() const;
 
-    // ЛР7: есть ли номера, ожидающие уборки (std::any_of)
+    // лр7: есть ли номера, ожидающие уборки (std::any_of)
     [[nodiscard]] bool HasRoomsNeedingCleaning() const;
 
     /*=============Очередь ожидания=============*/
@@ -167,11 +175,11 @@ public:
     // Сколько гостей в очереди
     [[nodiscard]] int WaitlistSize() const;
 
-    // ЛР7: упорядочить очередь по алфавиту. У list свой метод sort: std::sort нужен доступ
+    // лр7: упорядочить очередь по алфавиту. У list свой метод sort: std::sort нужен доступ
     // по номеру, а элементы списка по номеру не достать
     void SortWaitlist();
 
-    // ЛР7: снимок очереди в виде вектора (std::copy). Копия не зависит от очереди
+    // лр7: снимок очереди в виде вектора (std::copy). Копия не зависит от очереди
     [[nodiscard]] std::vector<std::string> ArchiveWaitlist() const;
 
     /*=============Долги=============*/
@@ -194,17 +202,17 @@ public:
     // Печатает долги по алфавиту фамилий
     void PrintDebts() const;
 
-    // ЛР7: удаляет погашенные долги, то есть записи с нулевой суммой (std::erase_if для map).
+    // лр7: удаляет погашенные долги, то есть записи с нулевой суммой (std::erase_if для map).
     // Возвращает, сколько записей удалено
     int ClearPaidDebts();
 
-    // ЛР7: сколько гостей должны больше установленного порога. Лямбда с захватом [this]
+    // лр7: сколько гостей должны больше установленного порога. Лямбда с захватом [this]
     // читает поле m_debtLimit текущего объекта: меняется порог - меняется результат
     [[nodiscard]] int CountDebtorsOverLimit() const;
     void SetDebtLimit(Rubles limit);
     [[nodiscard]] Rubles GetDebtLimit() const;
 
-    // ЛР7: фамилии должников с долгом больше limit, по алфавиту.
+    // лр7: фамилии должников с долгом больше limit, по алфавиту.
     // Конвейер представлений views::filter | views::transform, результат копируется в вектор
     [[nodiscard]] std::vector<std::string> CollectDebtorNames(Rubles limit) const;
    
@@ -218,14 +226,14 @@ public:
     // Бросает UnknownService, если услуги нет в прайс-листе
     [[nodiscard]] static double BaseServicePrice(std::string_view serviceName);
 
-    // ЛР6: цена услуги для тарифа, заданного ИНТЕРФЕЙСОМ: 0, если услуга включена в тариф
+    // лр6: цена услуги для тарифа, заданного интерфейсом: 0, если услуга включена в тариф
     [[nodiscard]] static double PriceUnderTariff(const IIncludedServices& tariff, std::string_view serviceName);
 
-    // ЛР5: цена услуги для конкретного номера. dynamic_cast выясняет, умеет ли номер
+    // лр5: цена услуги для конкретного номера. dynamic_cast выясняет, умеет ли номер
     // включать услуги в тариф (Стандарт и Люкс - да, Эконом - нет)
     [[nodiscard]] double ServicePriceFor(const BaseRoom& room, std::string_view serviceName) const;
 
-    // ЛР6, перегрузка по типу второго параметра. Версия 1: номер передан объектом.
+    // лр6, перегрузка по типу второго параметра. Версия 1: номер передан объектом.
     // Полная стоимость проживания с услугами гостя. Услуги суммируются std::accumulate
     // с лямбдой [this, &room]. Бросает MinStayViolation и UnknownService
     [[nodiscard]] double FormBill(const Guest& guest, const BaseRoom& room, int nights) const;
@@ -236,7 +244,7 @@ public:
     // Печатает счёт: проживание, каждую услугу с ценой для этого номера и итог
     void PrintBill(const Guest& guest, const BaseRoom& room, int nights) const;
 
-    // ЛР7: печатает только платные услуги гостя: те, которые не входят в тариф номера.
+    // лр7: печатает только платные услуги гостя: те, которые не входят в тариф номера.
     // Представление views::filter; лямбда захватывает [this, &room]
     void PrintPaidServices(const Guest& guest, const BaseRoom& room) const;
 
@@ -246,14 +254,14 @@ public:
     // Сумма всех выставленных счетов
     [[nodiscard]] Rubles TotalBills() const;
 
-    // ЛР7: сортировка счетов по сумме; правило сравнения - operator<=> у Rubles (ЛР 6)
+    // лр7: сортировка счетов по сумме; правило сравнения - operator<=> у Rubles (лр 6)
     void SortBills();
 
-    // ЛР7: счета как std::span - «окно» на вектор без копирования (см. HotelMath.hpp: Total).
+    // лр7: счета как std::span - «окно» на вектор без копирования (см. HotelMath.hpp: Total).
     // Окно действительно, пока в отель не выставлен новый счёт: vector может переехать в новую память
     [[nodiscard]] std::span<const Rubles> GetBills() const;
 
-    // ЛР7: запись оплаты в журнал. Payment - variant из трёх способов: наличные, карта, списание
+    // лр7: запись оплаты в журнал. Payment - variant из трёх способов: наличные, карта, списание
     void AddPayment(Payment payment);
 
     // Печатает журнал оплат: std::visit с набором лямбд Overloaded, по лямбде на каждый вариант.
