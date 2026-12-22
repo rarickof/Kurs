@@ -25,6 +25,9 @@ concept Numeric = std::integral<T> || std::floating_point<T>;
 
 // Бросает std::invalid_argument, если whole равно 0 (деление на ноль).
 
+// Целое в процентах: 100 % - это вся величина whole
+constexpr double FULL_PERCENTS = 100.0;
+
 template<Numeric T>
 [[nodiscard]] double Percent(T part, T whole)
 {
@@ -32,21 +35,21 @@ template<Numeric T>
     {
         throw std::invalid_argument{ "Percent: whole == 0" };
     }
-    return 100.0 * static_cast<double>(part) / static_cast<double>(whole);
+    return FULL_PERCENTS * static_cast<double>(part) / static_cast<double>(whole);
 }
 
 
-// ЛР7: сумма денег из любого непрерывного хранилища: вектора, массива или их части.
+// лр7: сумма денег из любого непрерывного хранилища: вектора, массива или их части.
 // std::span - «окно» на чужие элементы, лежащие подряд: он ничего не копирует и ничем не владеет.
 // Окно не должно жить дольше контейнера, на который смотрит. Со std::list не работает.
-// Суммирование — обычный обход: подходящего алгоритма суммирования в списке ЛР7 нет,
+// Суммирование — обычный обход: подходящего алгоритма суммирования в списке лр7 нет,
 // а std::accumulate в памятке не показан.
 [[nodiscard]] inline Rubles Total(std::span<const Rubles> amounts)
 {
     Rubles sum{};
     for (const Rubles amount : amounts)
     {
-        sum += amount;   // operator+= у Rubles (ЛР 6)
+        sum += amount;   // operator+= у Rubles (лр 6)
     }
     return sum;
 }

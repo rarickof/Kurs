@@ -79,7 +79,7 @@ void BaseRoom::CheckIn(std::shared_ptr<Guest> guest)
         throw RoomNotReady{ m_number, m_status }; // правило готовности номера
     }
 
-    // Строгая гарантия: все проверки выполнены ДО изменения состояния
+    // Строгая гарантия: все проверки выполнены до изменения состояния
     m_currentGuest = guest; // Агрегация: сохранение слабой ссылки на гостя
     m_status = "Занят";     // Смена состояния
     std::cout << " Гость " << guest->GetName() << " заселён в номер " << m_number << ".\n";
@@ -101,6 +101,19 @@ void BaseRoom::CheckOut()
     // Жизненный цикл: после выезда номер переходит в состояние "Требуется уборка"
     m_status = "Требуется уборка";
     std::cout << " Гость " << guestName << " выехал из номера " << m_number << ".\n";
+}
+
+// Уборка номера: после неё номер снова готов к заселению
+void BaseRoom::MarkCleaned()
+{
+    // Убирать номер с живущим гостем нельзя - правило непересечения заселений
+    if (!m_currentGuest.expired())
+    {
+        throw RoomOccupied{ m_number };
+    }
+
+    m_status = "Свободен";   // Жизненный цикл: уборка завершает состояние "Требуется уборка"
+    std::cout << " Номер " << m_number << " убран, статус: Свободен.\n";
 }
 
 // Вывод информации о номере
@@ -131,7 +144,7 @@ int BaseRoom::SetNumber(int number)
 }
 
 
-// ЛР6 сравнение номеров по числу-номеру комнаты
+// лр6 сравнение номеров по числу-номеру комнаты
 bool BaseRoom::operator==(const BaseRoom& other) const
 {
     return m_number == other.m_number;
@@ -145,7 +158,7 @@ std::strong_ordering BaseRoom::operator<=>(const BaseRoom& other) const
     return m_number <=> other.m_number;
 }
 
-// ЛР6 вывод номера в поток через ссылку на базовый класс
+// лр6 вывод номера в поток через ссылку на базовый класс
 std::ostream& operator<<(std::ostream& out, const BaseRoom& room)
 {
     return out << room.GetDescription();   // позднее связывание внутри: версия настоящего типа

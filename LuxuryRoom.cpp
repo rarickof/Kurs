@@ -25,14 +25,6 @@ double LuxuryRoom::CalculateCost(int nights) const
 std::string LuxuryRoom::GetDescription() const
 {
     std::string status;
-    // Поиск первого вхождения подстроки
-    const std::size_t pos = m_status.find("Свободен");
-    // Сравнение с константой: отсутствие элемента (npos)
-    if (pos != std::string::npos)
-    {
-        // Подстрока: с позиции pos, 8 символов (на результат не влияет)
-        const std::string part = m_status.substr(pos, 8);
-    }
     if (m_status == "Свободен")
     {
         status = " Свободен";

@@ -27,4 +27,15 @@ public:
     // расчёт поручается текущему объекту поведения.
     // Бросает InvalidBookingData, если отмена запрошена после заезда (часы < 0)
     [[nodiscard]] double CancellationPenalty(int hoursBeforeArrival) const;
+
+    /*=============Геттеры================*/
+
+    // Имя гостя брони
+    [[nodiscard]] std::string GetGuestName() const;
+
+    // Число-номер забронированной комнаты
+    [[nodiscard]] int GetRoomNumber() const;
+
+    // Цена одной ночи
+    [[nodiscard]] double GetNightPrice() const;
 };

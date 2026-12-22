@@ -53,3 +53,20 @@ double Booking::CancellationPenalty(int hoursBeforeArrival) const
     }
     return m_policy->PenaltyFor(hoursBeforeArrival, m_nightPrice);
 }
+
+/*=============Геттеры================*/
+
+std::string Booking::GetGuestName() const
+{
+    return m_guestName;
+}
+
+int Booking::GetRoomNumber() const
+{
+    return m_roomNumber;
+}
+
+double Booking::GetNightPrice() const
+{
+    return m_nightPrice;
+}

@@ -27,5 +27,5 @@ Rubles DiscountCalculator::DiscountFor(Rubles bill) const
 
 Rubles DiscountCalculator::TotalFor(Rubles bill) const
 {
-    return bill - DiscountFor(bill);   // operator- из ЛР 6
+    return bill - DiscountFor(bill);   // operator- из лр 6
 }

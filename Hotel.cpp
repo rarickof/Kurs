@@ -42,8 +42,7 @@ std::vector<std::unique_ptr<BaseRoom>> Hotel::CloneRooms(
     return copy;
 }
 
-// Копирующий конструктор: копируются номера (Clone) и ВСЕ остальные поля.
-// Исправлено: раньше терялись журнал оплат m_payments и порог долга m_debtLimit
+// Копирующий конструктор: копируются номера (Clone) и все остальные поля.
 Hotel::Hotel(const Hotel& other)
     : m_name{ other.m_name }
     , m_rooms{ CloneRooms(other.m_rooms) }
@@ -71,7 +70,7 @@ Hotel& Hotel::operator=(const Hotel& other)
 // Вспомогательный метод: поиск номера, nullptr если не найден
 BaseRoom* Hotel::FindRoomOrNull(int roomNumber) const
 {
-    // ЛР7: std::find_if вместо ручного цикла. Лямбда захватывает roomNumber по значению
+    // лр7: std::find_if вместо ручного цикла. Лямбда захватывает roomNumber по значению
     const auto found = std::ranges::find_if
     (m_rooms,[roomNumber](const std::unique_ptr<BaseRoom>& room)
         {
@@ -130,7 +129,7 @@ void Hotel::PrintAvailableRooms() const
     }
 
     // Представление: номера отбираются при обходе, ничего не копируется.
-    // operator<< (ЛР 6) через ссылку на BaseRoom печатает описание настоящего типа
+    // operator<< (лр 6) через ссылку на BaseRoom печатает описание настоящего типа
     for (const auto& room : m_rooms | std::views::filter(isAvailable))
     {
         std::cout << "  " << *room << "\n";
@@ -164,6 +163,12 @@ void Hotel::CheckOutFromRoom(int roomNumber)
     FindRoom(roomNumber).CheckOut();
 }
 
+// Уборка номера: номер снова готов к заселению
+void Hotel::CleanRoom(int roomNumber)
+{
+    FindRoom(roomNumber).MarkCleaned();   // исключения CheckOut/MarkCleaned летят дальше
+}
+
 // Доступ к номеру только для чтения
 const BaseRoom& Hotel::GetRoom(int roomNumber) const
 {
@@ -176,7 +181,7 @@ const BaseRoom& Hotel::GetRoom(int roomNumber) const
 
 int Hotel::CountAvailable() const
 {
-    // ЛР7: count_if вместо ручного счётчика
+    // лр7: count_if вместо ручного счётчика
     return static_cast<int>(std::ranges::count_if
     (m_rooms,[](const std::unique_ptr<BaseRoom>& room) 
         { return room->IsAvailable(); }
@@ -269,7 +274,7 @@ bool Hotel::HasRoomsNeedingCleaning() const
     );
 }
 
-/*=============ЛР7: очередь ожидания (std::list)================*/
+/*=============лр7: очередь ожидания (std::list)================*/
 
 void Hotel::AddToWaitlist(std::string_view guestName)
 {
@@ -366,7 +371,7 @@ Rubles Hotel::DebtOf(std::string_view guestName) const
 
 Rubles Hotel::TotalDebt() const
 {
-    // Обход map с суммированием. Подходящего алгоритма суммирования в списке ЛР7 нет,
+    // Обход map с суммированием. Подходящего алгоритма суммирования в списке лр7 нет,
     // поэтому обычный for — как в Total из памятки (§1.4)
     Rubles sum{};
     for (const auto& entry : m_debts)
@@ -476,9 +481,9 @@ double Hotel::ServicePriceFor(const BaseRoom& room, std::string_view serviceName
 
 double Hotel::FormBill(const Guest& guest, const BaseRoom& room, int nights) const
 {
-    // Стоимость проживания - начальное значение суммы (виртуальный CalculateCost, ЛР 5)
+    // Стоимость проживания - начальное значение суммы (виртуальный CalculateCost, лр 5)
     double sum = room.CalculateCost(nights);
-    // Обход вектора услуг гостя: суммирования в списке алгоритмов ЛР7 нет
+    // Обход вектора услуг гостя: суммирования в списке алгоритмов лр7 нет
     for (const std::string& service : guest.GetServices())
     {
         sum += ServicePriceFor(room, service);
@@ -493,7 +498,7 @@ double Hotel::FormBill(const Guest& guest, int roomNumber, int nights) const
 
 void Hotel::PrintBill(const Guest& guest, const BaseRoom& room, int nights) const
 {
-    // Итог считается ДО печати: если счёт сформировать нельзя, на экране не останется обрывка
+    // Итог считается до печати: если счёт сформировать нельзя, на экране не останется обрывка
     const double total = FormBill(guest, room, nights);
 
     std::cout << "--- Счёт: номер " << room.GetNumber() << ", " << nights << " ноч. ---\n";
@@ -527,7 +532,7 @@ void Hotel::PrintPaidServices(const Guest& guest, const BaseRoom& room) const
 
 Rubles Hotel::IssueBill(const Guest& guest, const BaseRoom& room, int nights)
 {
-    // Цены в проекте double (ЛР 2-5), деньги - Rubles (ЛР 6): FromAmount округляет до копеек
+    // Цены в проекте double (лр 2-5), деньги - Rubles (лр 6): FromAmount округляет до копеек
     const Rubles bill = Rubles::FromAmount(FormBill(guest, room, nights));
     m_bills.push_back(bill);
     return bill;

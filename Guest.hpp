@@ -7,13 +7,11 @@
 // Гость гостиницы: имя, паспорт и список заказанных дополнительных услуг.
 class Guest {
 private:
-    std::string m_name;
-    std::string m_passport;
+    std::string m_name; // Имя
+    std::string m_passport; // Паспорт
 
-    // ЛР7: std::vector вместо ручного динамического массива.
-    // Услуги добавляются в конец, их число растёт — vector делает это за O(1)
-    // амортизированно и сам управляет памятью. Поля m_servicesCount, m_servicesCapacity
-    // и метод ResizeArray больше не нужны: size() и push_back() их заменяют.
+    // лр7: std::vector вместо ручного динамического массива.
+    // Услуги добавляются в конец
     std::vector<std::string> m_requestedServices;
 
     // Проверяет данные гостя. Бросает InvalidGuestData, если имя или паспорт пустые
@@ -25,7 +23,7 @@ public:
     // Бросает InvalidGuestData вместо создания гостя "по умолчанию"
     Guest(const std::string& name, const std::string& passport);
 
-    // ЛР7: правило нуля вместо правила пяти (ЛР 6).
+    // лр7: правило нуля вместо правила пяти (лр 6).
     // Раньше был ручной конструктор копирования и operator=, потому что unique_ptr<string[]>
     // не копируется. Теперь vector<string> копируется глубоко сам, поэтому ни одна из пяти
     // специальных операций не пишется: компилятор создаёт правильные версии.
@@ -35,7 +33,7 @@ public:
     // Бросает InvalidServiceName (пустое название) и DuplicateService (услуга уже заказана)
     void RequestService(const std::string& serviceName);
 
-    /*===== ЛР6: перегрузка методов =====*/
+    /*===== лр6: перегрузка методов =====*/
     // Версия 1: по названию. Бросает ServiceNotFound
     void CancelService(const std::string& serviceName);
     // Версия 2: по позиции. Бросает std::out_of_range
@@ -55,7 +53,7 @@ public:
     // Бросает std::out_of_range при неверном индексе
     [[nodiscard]] std::string GetService(int index) const;
 
-    // ЛР7: доступ ко всему списку только для чтения — для алгоритмов и представлений (п. 2)
+    // лр7: доступ ко всему списку только для чтения — для алгоритмов и представлений (п. 2)
     [[nodiscard]] const std::vector<std::string>& GetServices() const;
 };
 
